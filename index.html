@@ -268,7 +268,7 @@ function errore(e) { console.error(e); const x = document.getElementById('err');
 /* cambia lo stato in modo atomico: se due telefoni agiscono insieme, vale uno solo */
 /* il database può restituire un elenco come oggetto con indici */
 const sana = s => { if (s && s.cand) s.cand = Object.values(s.cand); return s; };
-const cambia = f => ref().transaction(s => { if (s === null) return null; const r = f(sana(s)); return r === null ? undefined : r; }).catch(errore);
+const cambia = f => ref().transaction(s => { if (s === null) return null; const r = f(sana(s)); return r === null ? undefined : r; }, undefined, false).catch(errore);   /* false: mostra solo lo stato confermato, niente schermate che tornano indietro */
 
 async function crea(n, bot) {
   let c;
