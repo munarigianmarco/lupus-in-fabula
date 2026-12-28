@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Il villaggio di Lupus</title>
+<meta name="description" content="Lupus in Fabula da giocare da soli: nove personaggi, ognuno col suo carattere.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b1430">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--a:#1b1430;--b:#3a2352;--terra:#0f0b1c;--carta:#2a2044;--ink:#f6ecd8;--soft:#c9bcd6;--riga:#3d3059;--rosso:#e8452f;--su:#fff}
+body.alba{--a:#7a2f4b;--b:#d9744f;--terra:#2b1020;--carta:#4a1d38;--soft:#f0c9bd;--riga:#6b3350}
+body.giorno{color-scheme:light;--a:#8fd0e8;--b:#d9efe6;--terra:#fdf0cf;--carta:#fffaf0;--ink:#2a1a22;--soft:#6a5560;--riga:#e0cfa6;--rosso:#c9301c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--terra);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;transition:background .8s}
+h1,h2,h3{font-family:"Grenze Gotisch","Alegreya Sans",serif;font-weight:700;line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h1{font-size:50px}h2{font-size:34px}h3{font-size:27px}p{margin:0 0 12px}.soft{color:var(--soft)}
+button,input{font:inherit;color:inherit;border:2px solid transparent;border-radius:13px;min-height:48px;width:100%}
+button{cursor:pointer;background:var(--carta);font-weight:700;padding:8px 14px;touch-action:manipulation}
+button.vai{background:var(--rosso);color:var(--su);font-size:19px}
+button:disabled{opacity:.45;cursor:default}
+input{background:var(--carta);border-color:var(--soft);padding:8px 14px;margin:4px 0 14px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.pagina{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}
+.cielo{background:linear-gradient(var(--a),var(--b));transition:background .8s}
+/* tavolo di gioco: alto quanto lo schermo, scorre solo la chat */
+#gioco{height:100dvh;display:flex;flex-direction:column;max-width:720px;margin:auto}
+#gioco header{padding:calc(8px + env(safe-area-inset-top)) 12px 10px;border-radius:0 0 18px 18px}
+.barra{display:flex;align-items:center;gap:8px;margin-bottom:8px}.barra h2{margin:0;flex:1;font-size:30px}
+.barra button{width:auto;min-height:44px;padding:6px 12px;background:var(--carta);font-size:15px}
+.gente{display:grid;grid-template-columns:repeat(var(--col,4),minmax(0,1fr));gap:6px}
+.p{background:none;padding:2px;min-height:0;font-size:14px;line-height:1.15;text-align:center;border-radius:12px;position:relative;cursor:default;font-weight:700}
+.p svg{display:block;width:100%;max-width:62px;aspect-ratio:1;margin:0 auto 2px;border-radius:50%;background:var(--carta)}
+.p.morto svg{filter:grayscale(1);opacity:.5}.p.morto span{opacity:.8;text-decoration:line-through}
+.p em{display:block;font-style:normal;font-size:12.5px;font-weight:500;color:var(--soft);min-height:15px}
+.p.scegli{cursor:pointer;border-color:var(--rosso);background:var(--carta)}.p.scegli svg{animation:batti 1.4s infinite}
+.p.parla svg{outline:4px solid var(--rosso)}
+.p b{position:absolute;top:0;right:8%;background:var(--rosso);color:var(--su);border-radius:99px;min-width:22px;height:22px;font-size:14px;line-height:22px;padding:0 5px}
+@keyframes batti{50%{transform:translateY(-3px)}}
+#chat{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px;overscroll-behavior:contain}
+#chat::before{content:"";margin-top:auto}
+.m{display:flex;gap:8px;align-items:flex-end;max-width:92%}
+.m svg{width:38px;height:38px;border-radius:50%;background:var(--carta);flex:none}
+.m div{background:var(--carta);border-radius:14px 14px 14px 4px;padding:7px 12px}
+.m strong{display:block;font-size:14px;color:var(--soft)}
+.m.io{align-self:flex-end}.m.io div{background:var(--rosso);color:var(--su);border-radius:14px 14px 4px 14px}
+.m.acc div{box-shadow:inset 0 0 0 2px var(--rosso)}
+.fatto{align-self:center;text-align:center;color:var(--soft);font-size:15px;max-width:90%}
+.fatto.g{color:var(--ink);font-size:18px;font-weight:700}
+#azioni{padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:2px solid var(--riga);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#azioni p{grid-column:1/-1;margin:0;font-weight:700}#azioni .tutta{grid-column:1/-1}
+#azioni .lista{grid-column:1/-1;display:grid;gap:8px;max-height:38dvh;overflow-y:auto}#azioni .lista button{text-align:left;font-weight:500}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0 0}
+.cast div{display:flex;gap:12px;align-items:center}.cast svg{width:68px;height:68px;border-radius:50%;background:var(--carta);flex:none}.cast p{margin:0;font-size:16px;line-height:1.3}
+.tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 16px}.tre [aria-pressed=true]{background:var(--ink);color:var(--terra)}
+dialog{border:0;padding:0;width:min(640px,100%);max-width:100%;height:100dvh;max-height:100dvh;margin:auto;background:#fffaf0;color:#2a1a22;color-scheme:light;--carta:#f3e7cb;--soft:#6a5560;--ink:#2a1a22;--rosso:#c9301c;overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#0f0b1ce0}
+dialog header{position:sticky;top:0;z-index:2;background:#1b1430;color:#f6ecd8;display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+dialog header h2{margin:0}dialog header button{width:auto;background:#e8452f;color:#fff}
+dialog .in{padding:16px 16px 40px}
+.scheda{border-top:2px solid #e3d6bf;padding:14px 0}.scheda:first-child{border:0}
+.scheda .chi{display:flex;gap:12px;align-items:center}.scheda svg{width:56px;height:56px;border-radius:50%;background:#f3e7cb;flex:none}.scheda h3{margin:0}
+.scheda ul{margin:8px 0;padding-left:20px}.scheda li{margin-bottom:4px}.contro{color:#a8240f}.pro{color:#2c6b34}
+.segni{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.segni button{min-height:44px;font-size:15px}.segni [aria-pressed=true]{background:#2a1a22;color:#fffaf0}
+@media(max-height:640px){.p svg{max-width:46px}.barra h2{font-size:25px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<dialog id="foglio" aria-labelledby="ft"><header><h2 id="ft"></h2><button type="button" id="chiudi">Chiudi</button></header><div class="in" id="fin"></div></dialog>
+<div id="app"></div>
+<script>
+/* ===== FRASI: {x} è la persona di cui si parla, {b} chi ha parlato prima. Neutre rispetto al genere. ===== */
+const FRASI = {
+  acc: ['Punto il dito su {x}.', 'Io dico {x}.', 'Teniamo d’occhio {x}.', 'Il mio sospetto è {x}.', 'Parliamo di {x}.', '{x} non mi convince.'],
+  senza: ['Non ho prove, è una sensazione.', 'Me lo dice la pancia.', 'Guardate che faccia fa.', 'C’è qualcosa che non torna.', 'Chiamatelo istinto.', 'Vorrei sentire cosa risponde.', 'Troppa calma, per i miei gusti.'],
+  eco: ['Ha ragione {b}: anche per me è {x}.', 'Sono d’accordo con {b} su {x}.', 'Come dice {b}, {x} non quadra.', 'Lo pensavo anch’io, {b}: {x}.', '{b} ha detto bene. Occhio a {x}.'],
+  dif: ['Lasciate stare {x}.', 'Per me {x} è innocente.', 'State sbagliando su {x}.', 'Su {x} metterei la mano sul fuoco.', 'Non facciamoci prendere la mano: {x} non c’entra.', 'Perché ce l’avete tutti con {x}?'],
+  ribatti: ['Senti chi parla! {x}, spiegaci tu.', 'Comodo accusare me, {x}.', 'E se fossi tu, {x}?', 'Chi accusa per primo ha qualcosa da nascondere, {x}.', 'Io? Guardate piuttosto {x}!'],
+  scusa: ['Vi giuro che non sono io.', 'State perdendo tempo con me.', 'Se condannate me, domani ve ne pentirete.', 'Non ho niente da nascondere.', 'Così fate solo il gioco dei lupi.', 'Portatemi una prova, una sola.'],
+  prova: ['E allora questo come lo spiegate?', 'Guardate i fatti.', 'Un lupo non l’avrebbe fatto.', 'Avete la memoria corta.'],
+  gaffe: ['Noi non faremmo mai… cioè, i lupi non farebbero mai così.', 'Stanotte dormivo. Cioè, credo. Sì, dormivo.', 'Io? No. Perché, cosa avete visto?', 'Tanto stanotte… niente, lasciamo perdere.', 'Ma come fate a sapere che… volevo dire, non è vero.', 'Ho le unghie sporche per via dell’orto. L’orto!', 'Quella porta era già aperta. Così mi hanno detto, almeno.', 'La vittima non ha sofferto. Immagino. Spero.'],
+  evita: ['Preferisco non dirlo: i lupi ascoltano.', 'Se te lo dico, stanotte tocca a me.', 'Non è il momento di scoprire le carte.', 'Diciamo che sto dalla parte giusta.', 'Fidati e basta.'],
+  dice: {
+    villico: ['Sono villico, come quasi tutti qui.', 'Villico. Niente poteri, solo buon senso.', 'Villico, purtroppo: non posso fare altro che ragionare.'],
+    guardia: ['Va bene, lo dico: sono la guardia del corpo.', 'Sono la guardia. Se condannate me, siete senza difese.', 'La guardia sono io. Adesso i lupi lo sanno.'],
+    massone: ['Sono massone, e posso dimostrarlo.', 'Massone. C’è chi può confermarlo.', 'Lo dico chiaro: sono massone.'],
+    lupo: ['Sono villico.']
+  },
+  conferma: ['Confermo: {x} è massone, e lo sono anch’io.', '{x} dice la verità. Siamo massoni.', 'Garantisco io per {x}: massoni tutti e due.'],
+  nega: {
+    massone: ['Falso! I massoni li conosco, e {x} non è tra loro.', '{x} mente: massone sono io, e quella faccia non l’ho mai vista alle riunioni.'],
+    guardia: ['Bugia! La guardia sono io, non {x}.', '{x} mente. Sono io che proteggo questo villaggio.']
+  },
+  silenzio: ['{x}, oggi non dici niente. Tu chi sospetti?', 'E {x}? Troppo silenzio da quella parte.', '{x}, mi piacerebbe sentire la tua.'],
+  perche: {
+    detto: ['Te l’ho detto quel giorno: {x} non mi convinceva.', 'Avevo accusato {x}, e ho votato di conseguenza.', 'Lo sospettavo da prima. Coerenza, si chiama.'],
+    massa: ['Lo votavano in tanti. Mi sono fidato della maggioranza… sbaglio?', 'Sembrava la scelta di tutti.', 'Non volevo restare fuori dal coro.'],
+    istinto: ['{x}? È stato l’istinto.', 'Tra i nomi in ballo, {x} mi sembrava il più probabile.', 'Dovevo pur votare qualcuno, e {x} era in cima alla mia lista.']
+  },
+  pausa: ['Io ho detto la mia.', 'Sentiamo gli altri.', 'Allora, votiamo?', 'Non ho altro da aggiungere.'],
+  dice2: ['Stanotte ho sentito dei passi sulla ghiaia.', 'Dobbiamo restare uniti.', 'Ragioniamo, senza urlare.', 'Uno di noi sta mentendo.', 'Guardate i voti di ieri: lì c’è la risposta.', 'Il tempo stringe.']
+};
+FRASI.perche.massa[0] = 'Ho seguito la maggioranza. Ho sbagliato?';
+const VOCE = {
+  berta: { acc: ['{x}! È {x}, ve lo dico io!', 'Guardatemi negli occhi: {x} è colpevole.', 'Basta giri di parole: {x}!'], dif: ['Io?! Ma se vi sforno il pane ogni mattina!', 'Accusare ME? Roba da matti!'], dice: ['Qui c’è puzza di lupo, altro che pane!', 'Ne accuso uno al giorno, prima o poi ci prendo.', 'Mi sono alzata alle quattro e la strada era piena di impronte.'] },
+  cosimo: { acc: ['Ho osservato. {x}.', '{x}. Ci ho pensato bene.', 'Le mie pecore hanno paura di {x}. E anch’io.'], dif: ['No.', 'Vi sbagliate. Fine.'], dice: ['Mh.', 'Osservo.', 'Un lupo si riconosce da come tace.'] },
+  fosca: { acc: ['Lo pensate anche voi, no? {x}.', 'Mi sa che è {x}. Voi che dite?', 'Se devo fare un nome, {x}.'], dif: ['Ma perché io? Non ho fatto niente di diverso dagli altri!', 'Chiedete a chiunque, sono sempre stata con voi.'], dice: ['Io vado con la maggioranza.', 'Voi cosa fate? Così mi regolo.', 'I panni sporchi, prima o poi, vengono a galla.'] },
+  gino: { acc: ['Offro da bere a chi mi dà ragione: è {x}.', '{x} ieri sera non è passato in osteria nessuno a cercarlo… sospetto!', 'Eh, {x}, {x}…'], dif: ['Ma dai, sono Gino! Vi faccio credito a tutti!', 'Io un lupo? Ma se non reggo nemmeno il mirto!'], dice: ['In osteria si sente di tutto.', 'Un bicchiere e si ragiona meglio.', 'Che nottata. Offro io, stasera.'] },
+  dora: { acc: ['Mettiamo in fila i fatti: {x}.', 'Ho segnato tutto sul registro. {x}, alzati.', 'Il compito di oggi è facile: {x}.'], dif: ['Rileggete i miei voti: sono coerenti.', 'Bocciati, tutti quanti. Non sono io.'], dice: ['Ripassiamo: chi ha votato chi?', 'Attenti alle contraddizioni.', 'La memoria è la nostra arma migliore.'] },
+  elmo: { acc: ['{x}, con te ho un conto aperto.', 'Il ferro non mente. {x} sì.', 'Dico {x}. E non mi muovo di qui.'], dif: ['Questa me la segno.', 'Ripetilo, se hai il coraggio.'], dice: ['Chi mi accusa, me lo ricordo.', 'Batto il ferro finché è caldo.', 'Stanotte ho tenuto il martello vicino al letto.'] },
+  ambrogio: { acc: ['Mi duole dirlo, ma {x}…', 'Che il cielo mi perdoni: sospetto di {x}.', '{x}, vuoi confessare?'], dif: ['Figlioli, vi state sbagliando.', 'Ho la coscienza pulita.'], dice: ['Non condanniamo con leggerezza.', 'La verità verrà alla luce.', 'Preghiamo per chi non c’è più.'] },
+  irma: { acc: ['Le erbe dicono {x}.', 'Ho sognato {x} con gli occhi gialli.', 'C’è un’ombra dietro {x}.'], dif: ['Interessante che lo pensiate.', 'Se fossi un lupo, lo sapreste già.'], dice: ['La luna era strana, stanotte.', 'Qualcuno qui odora di bosco.', 'Tutto torna, prima o poi.'] },
+  nando: { acc: ['Ho saputo una cosa su {x}…', 'Non l’ho detto io, ma pare che {x}…', 'Ho cambiato idea: {x}!'], dif: ['Io consegno lettere, non sbrano gente!', 'Chi l’ha messa in giro questa voce?'], dice: ['Mi è arrivata una voce… ma non posso dirla.', 'Ieri ero sicuro di uno, oggi di un altro.', 'Le notizie corrono, in questo villaggio.'] }
+};
+VOCE.gino.acc[1] = 'In osteria si parla molto di {x}. E non bene.';
+/* ===== CERVELLO: regole, memoria e parola dei bot. Nessun accesso alla pagina. ===== */
+/* parla: quanto interviene · accusa: aggressività · intuito: peso dato ai fatti · gregge: segue gli altri · bugia: abilità a mentire · rancore · nervi: gaffe da innocente */
+const GENTE = {
+  berta:    { n: 'Berta', s: 'f', m: 'fornaia', d: 'Accusa tutti, a voce alta. Ogni tanto ha ragione.', parla: 1.6, accusa: 1, intuito: .45, gregge: .2, bugia: .6, rancore: .8, nervi: .4 },
+  cosimo:   { n: 'Cosimo', s: 'm', m: 'pastore', d: 'Parla poco, ma osserva. Se accusa, ascoltalo.', parla: .5, accusa: .5, intuito: 1, gregge: 0, bugia: .8, rancore: .1, nervi: .1 },
+  fosca:    { n: 'Fosca', s: 'f', m: 'lavandaia', d: 'Segue la massa: va dove va il vento.', parla: 1, accusa: .5, intuito: .4, gregge: 1, bugia: .5, rancore: .3, nervi: .5 },
+  gino:     { n: 'Gino', s: 'm', m: 'oste', d: 'Simpatico, ma quando mente si vede.', parla: 1.3, accusa: .6, intuito: .5, gregge: .5, bugia: .05, rancore: .3, nervi: .5 },
+  dora:     { n: 'Dora', s: 'f', m: 'maestra', d: 'Si ricorda chi ha votato chi, e te lo rinfaccia.', parla: 1.1, accusa: .7, intuito: .95, gregge: .1, bugia: .7, rancore: .2, nervi: .1 },
+  elmo:     { n: 'Elmo', s: 'm', m: 'fabbro', d: 'Permaloso: se lo accusi, se la lega al dito.', parla: .9, accusa: .8, intuito: .5, gregge: .3, bugia: .45, rancore: 1.6, nervi: .3 },
+  ambrogio: { n: 'Ambrogio', s: 'm', m: 'parroco', d: 'Difende chi è sotto accusa, anche troppo.', parla: 1, accusa: .3, intuito: .6, gregge: .2, bugia: .65, rancore: .1, nervi: .2 },
+  irma:     { n: 'Irma', s: 'f', m: 'erborista', d: 'Va a sensazione. Calma, ambigua, imprevedibile.', parla: .8, accusa: .6, intuito: .3, gregge: .1, bugia: .95, rancore: .3, nervi: .1 },
+  nando:    { n: 'Nando', s: 'm', m: 'postino', d: 'Pettegolo: cambia idea tre volte al giorno.', parla: 1.4, accusa: .7, intuito: .4, gregge: .7, bugia: .35, rancore: .2, nervi: .8 }
+};
+const NOMERUOLO = { lupo: 'lupo', guardia: 'guardia', massone: 'massone', villico: 'villico' };
+const ERA = r => ({ lupo: 'un lupo', guardia: 'la guardia', massone: 'un massone', villico: 'un villico' })[r];
+const caso = a => a[Math.floor(Math.random() * a.length)];
+const mescola = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pesca = (a, peso) => { const p = a.map(peso), t = p.reduce((x, y) => x + y, 0); let r = Math.random() * t; for (let i = 0; i < a.length; i++) if ((r -= p[i]) <= 0) return a[i]; return a.at(-1); };
+
+const V = {
+  MAZZI: { 6: ['lupo', 'guardia'], 8: ['lupo', 'lupo', 'guardia', 'massone', 'massone'], 10: ['lupo', 'lupo', 'guardia', 'massone', 'massone'] },
+  nuova(nome, n, soloBot) {
+    const bot = mescola(Object.keys(GENTE)).slice(0, soloBot ? n : n - 1), ids = soloBot ? bot : ['tu', ...bot];
+    const mazzo = V.MAZZI[n].slice(); while (mazzo.length < ids.length) mazzo.push('villico');
+    const ruoli = mescola(mazzo), s = { v: 1, nome, n, ids, r: {}, morti: {}, g: 1, log: [], pers: {}, rum: {}, prec: '', fase: 'notte', oggi: null, note: {}, vince: '' };
+    ids.forEach((i, k) => { s.r[i] = ruoli[k]; s.pers[i] = {}; s.rum[i] = {}; ids.forEach(j => { s.pers[i][j] = 0; s.rum[i][j] = Math.random() - .5; }); });
+    return s;
+  },
+  nome: (s, i) => i === 'tu' ? s.nome : GENTE[i].n,
+  vivi: s => s.ids.filter(i => !s.morti[i]),
+  bot: s => V.vivi(s).filter(i => i !== 'tu'),
+  soci: (s, i) => ['lupo', 'massone'].includes(s.r[i]) ? s.ids.filter(j => j !== i && s.r[j] === s.r[i]) : [],
+  c: i => GENTE[i],
+  vincitore(s) { const v = V.vivi(s), l = v.filter(i => s.r[i] === 'lupo').length; return !l ? 'villaggio' : l >= v.length - l ? 'lupi' : ''; },
+  cerca: (s, t, a, x, g) => s.log.filter(e => e.t === t && (!a || e.a === a) && (!x || e.x === x) && (!g || e.g === g)),
+
+  /* ----- FATTI: cose vere e pubbliche su j. p > 0 sospetto, p < 0 a favore ----- */
+  fatti(s, j) {
+    const f = [], N = i => V.nome(s, i), add = (p, x, k) => f.push({ p, x, k });
+    Object.entries(s.morti).forEach(([e, m]) => {
+      if (e === j) return;
+      if (m.come === 'rogo') {
+        const ha = V.cerca(s, 'voto', j, e, m.g).length, vot = V.cerca(s, 'voto', j, 0, m.g).length, dif = V.cerca(s, 'dif', j, e).length;
+        if (m.r === 'lupo') {
+          if (ha) add(-.9, `ha votato contro ${N(e)}, che era un lupo`, 'v' + e); else if (vot) add(.5, `non ha votato contro ${N(e)}, che era un lupo`, 'v' + e);
+          if (dif) add(1.2, `ha difeso ${N(e)}, che era un lupo`, 'd' + e);
+          if (!dif && V.cerca(s, 'acc', j, e).length) add(-.5, `aveva accusato ${N(e)}, che era un lupo`, 'a' + e);
+        } else {
+          if (ha) add(.3, `ha votato contro ${N(e)}, che era innocente`, 'v' + e);
+          if (V.cerca(s, 'acc', 0, e, m.g)[0]?.a === j) add(.45, `ha fatto partire le accuse contro ${N(e)}, che era innocente`, 'p' + e);
+          if (dif) add(-.5, `ha difeso ${N(e)}, che era innocente`, 'd' + e);
+        }
+      } else if (V.cerca(s, 'acc', e, j, m.g - 1).length || V.cerca(s, 'voto', e, j, m.g - 1).length) add(.7, `${N(e)} puntava proprio su ${N(j)}, e la notte dopo i lupi hanno colpito ${N(e)}`, 'n' + e);
+    });
+    for (let g = 1; g < s.g + (s.fase === 'notte' ? 1 : 0); g++) {
+      const a = V.cerca(s, 'acc', j, 0, g).at(-1), v = V.cerca(s, 'voto', j, 0, g)[0];
+      if (a && v && a.x !== v.x) add(.4, `il giorno ${g} ha accusato ${N(a.x)} ma poi ha votato ${N(v.x)}`, 'c' + g);
+    }
+    const dice = V.cerca(s, 'dice', j), ult = dice.at(-1)?.r;
+    if (new Set(dice.map(d => d.r)).size > 1) add(1.5, 'ha cambiato versione sul suo ruolo', 'cv');
+    if (ult === 'guardia') {
+      const vera = Object.keys(s.morti).find(e => e !== j && s.r[e] === 'guardia'), altro = V.vivi(s).find(k => k !== j && V.cerca(s, 'dice', k).at(-1)?.r === 'guardia');
+      if (vera) add(4, `dice di essere la guardia, ma la guardia era ${N(vera)}`, 'fg'); else if (altro) add(.8, `dice di essere la guardia, ma lo dice anche ${N(altro)}`, 'gg'); else add(-.5, 'dice di essere la guardia e nessuno lo nega', 'g');
+    }
+    if (ult === 'massone') {
+      const conf = V.cerca(s, 'conf', 0, j)[0], tutti = Object.keys(s.morti).filter(e => e !== j && s.r[e] === 'massone').length;
+      if (tutti >= s.ids.filter(i => s.r[i] === 'massone').length) add(4, 'dice di essere massone, ma i massoni sono già morti', 'fm'); else if (conf) add(-1.4, `è massone, lo conferma ${N(conf.a)}`, 'm');
+    }
+    V.cerca(s, 'nega', 0, j).slice(-1).forEach(e => add(1.6, `${N(e.a)} dice che mente sul suo ruolo`, 'ng'));
+    V.cerca(s, 'gaffe', j).slice(-1).forEach(e => add(.6, `si è fatto sfuggire una frase strana il giorno ${e.g}`.replace('si è fatto', 'si è lasciato').replace('si è lasciato sfuggire', j !== 'tu' && GENTE[j].s === 'f' ? 'si è lasciata sfuggire' : 'si è lasciato sfuggire'), 'gf' + e.g));
+    return f.sort((a, b) => Math.abs(b.p) - Math.abs(a.p));
+  },
+
+  /* quanto il bot b sospetta di j, con ciò che b può sapere */
+  sosp(s, b, j) {
+    if (b === j || V.soci(s, b).includes(j)) return -9;
+    const c = V.c(b), d = V.cerca(s, 'dice', j).at(-1)?.r;
+    if (d && ['guardia', 'massone'].includes(d) && s.r[b] === d) return 9;
+    let p = s.rum[b][j] * (1.5 - c.intuito) + s.pers[b][j];
+    V.fatti(s, j).forEach(f => p += f.p * (.4 + c.intuito * .9));
+    return p + V.cerca(s, 'acc', j, b).length * .3 * c.rancore;
+  },
+  /* sospetto "pubblico": usato dai lupi per scegliere accuse credibili */
+  pubblico: (s, j) => V.fatti(s, j).reduce((t, f) => t + f.p, 0) + V.cerca(s, 'acc', 0, j, s.g).length * .5,
+  bersaglio(s, b, lista) {
+    const ok = (lista || V.vivi(s)).filter(j => j !== b && !V.soci(s, b).includes(j));
+    if (!ok.length) return '';
+    const val = s.r[b] === 'lupo' ? j => V.pubblico(s, j) + s.rum[b][j] + V.cerca(s, 'acc', j, b, s.g).length * .4 : j => V.sosp(s, b, j);
+    return ok.map(j => [val(j) + Math.random() * .25, j]).sort((x, y) => y[0] - x[0])[0][1];
+  },
+
+  /* ----- effetto di ciò che si dice ----- */
+  agisci(s, m) {
+    const e = { g: s.g, t: m.t, a: m.a, x: m.x || '', r: m.r || '' };
+    if (['acc', 'dif', 'dice', 'conf', 'nega', 'gaffe', 'parla'].includes(m.t)) s.log.push(e);
+    if (m.t !== 'parla') s.log.push({ g: s.g, t: 'parla', a: m.a, x: '', r: '' });
+    if (m.gaffe) s.log.push({ g: s.g, t: 'gaffe', a: m.a, x: '', r: '' });
+    if (m.t === 'acc' || m.t === 'dif') V.bot(s).forEach(b => {
+      if (b === m.a || b === m.x) return;
+      const c = V.c(b), fid = Math.max(.1, Math.min(1.2, 1 - V.sosp(s, b, m.a) / 4));
+      const forza = (.12 + .22 * c.gregge + (m.f ? Math.abs(m.f.p) * .3 : 0)) * fid * (m.a === 'tu' ? 1.5 : 1);
+      s.pers[b][m.x] += m.t === 'acc' ? forza : -forza;
+    });
+    if (m.t === 'scusa') V.bot(s).forEach(b => { if (b !== m.a) s.pers[b][m.a] -= .22 * (m.a === 'tu' ? 1.4 : 1); });
+    s.oggi.n++; s.oggi.ultimo = { t: m.t, a: m.a, x: m.x || '' };
+    if (m.t === 'acc') s.oggi.aperta = { a: m.a, x: m.x }; else if (s.oggi.aperta?.x === m.a) s.oggi.aperta = null;
+    return m;
+  },
+  apri(s) { s.oggi = { n: 0, ultimo: null, aperta: null }; s.ids.forEach(b => s.ids.forEach(j => s.pers[b][j] *= .55)); },
+
+  /* ----- PAROLA ----- */
+  gaffe(s, a) { const c = V.c(a), p = s.r[a] === 'lupo' ? .05 + (1 - c.bugia) * .24 : c.nervi * .05; return Math.random() < p ? caso(FRASI.gaffe) : ''; },
+  accusa(s, a, x, eco) {
+    const pro = V.fatti(s, x).filter(f => f.p >= .3), f = pro.length && Math.random() < .35 + V.c(a).intuito * .6 ? pesca(pro, y => y.p) : null, N = V.nome(s, x);
+    const motivo = f ? (f.k[0] === 'n' ? f.x + '.' : `${N} ${f.x}.`) : '';
+    const inizio = eco ? caso(FRASI.eco).replaceAll('{b}', V.nome(s, eco)).replaceAll('{x}', N) : caso([...VOCE[a].acc, ...(Math.random() < .4 ? FRASI.acc : [])]).replaceAll('{x}', N);
+    return { a, t: 'acc', x, f, umore: 'ira', testo: motivo ? `${inizio} ${motivo[0].toUpperCase() + motivo.slice(1)}` : `${inizio}${eco ? '' : ' ' + caso(FRASI.senza)}` };
+  },
+  dichiara(s, a, forzato) {
+    const r = s.r[a], c = V.c(a), gia = V.cerca(s, 'dice', a).at(-1)?.r;
+    let d = gia || r;
+    if (!gia) {
+      if (r === 'lupo') d = c.bugia > .5 && Math.random() < .35 ? 'guardia' : 'villico';
+      else if (r !== 'villico' && !forzato && Math.random() < .65) return { a, t: 'parla', umore: 'calmo', testo: caso(FRASI.evita) };
+    }
+    return { a, t: 'dice', r: d, umore: 'calmo', testo: caso(FRASI.dice[d]) };
+  },
+  difesa(s, a, da) {
+    const c = V.c(a), acc = new Set(V.cerca(s, 'acc', 0, a, s.g).map(e => e.a)).size, N = V.nome(s, da);
+    const g = V.gaffe(s, a); if (g) return { a, t: 'scusa', gaffe: 1, umore: 'ansia', testo: g };
+    if (acc >= Math.ceil(V.vivi(s).length * .4) && !V.cerca(s, 'dice', a).length && Math.random() < .75) return V.dichiara(s, a, true);
+    const buono = V.fatti(s, a).find(f => f.p <= -.5 && 'vda'.includes(f.k[0]));
+    if (Math.random() < c.accusa * .5 && !V.soci(s, a).includes(da)) { const f = V.fatti(s, da).find(y => y.p >= .3); return { a, t: 'acc', x: da, f, umore: 'ira', testo: `${caso(FRASI.ribatti).replaceAll('{x}', N)}${f ? ` ${f.k[0] === 'n' ? f.x[0].toUpperCase() + f.x.slice(1) : `${N} ${f.x}`}.` : ''}` }; }
+    if (buono && Math.random() < .8) return { a, t: 'scusa', umore: 'calmo', testo: `${caso(FRASI.prova)} ${V.io(buono.x)}.` };
+    return { a, t: 'scusa', umore: 'calmo', testo: caso([...VOCE[a].dif, ...FRASI.scusa]) };
+  },
+  /* "ha votato..." -> "Ho votato..." */
+  io: x => x.replace(/^aveva /, 'Avevo ').replace(/^ha /, 'Ho '),
+  /* il prossimo intervento spontaneo di un bot */
+  parla(s) {
+    const v = V.bot(s), o = s.oggi, u = o.ultimo;
+    if (!v.length) return null;
+    const dette = (a, x) => V.cerca(s, 'acc', a, x, s.g).length;
+    /* un massone conferma il compagno; chi sa che uno mente lo dice */
+    for (const j of V.vivi(s)) {
+      const d = V.cerca(s, 'dice', j, 0, s.g).at(-1)?.r;
+      if (d !== 'massone' && d !== 'guardia') continue;
+      const vero = v.find(b => b !== j && s.r[b] === d && !V.cerca(s, 'conf', b, j).length && !V.cerca(s, 'nega', b, j).length && !(o.tace || {})[b + j]);
+      if (!vero) continue;
+      (o.tace = o.tace || {})[vero + j] = 1;
+      if (Math.random() < .75) return V.agisci(s, s.r[j] === d ? { a: vero, t: 'conf', x: j, umore: 'calmo', testo: caso(FRASI.conferma).replaceAll('{x}', V.nome(s, j)) } : { a: vero, t: 'nega', x: j, umore: 'ira', testo: caso(FRASI.nega[d]).replaceAll('{x}', V.nome(s, j)) });
+    }
+    if (o.aperta && v.includes(o.aperta.x) && o.aperta.a !== o.aperta.x && Math.random() < .7) return V.agisci(s, V.difesa(s, o.aperta.x, o.aperta.a));
+    const a = pesca(v.filter(i => i !== u?.a).length ? v.filter(i => i !== u?.a) : v, i => V.c(i).parla), c = V.c(a), lupo = s.r[a] === 'lupo';
+    /* difende un accusato di cui si fida (o il compagno, se è maldestro) */
+    const acc = V.vivi(s).filter(j => j !== a && V.cerca(s, 'acc', 0, j, s.g).length && !V.cerca(s, 'dif', a, j, s.g).length && !dette(a, j));
+    const amico = acc.find(j => V.soci(s, a).includes(j)), fid = acc.filter(j => V.sosp(s, a, j) < -.15)[0];
+    const chi = amico && Math.random() < (lupo ? .12 + (1 - c.bugia) * .4 : .7) ? amico : fid && Math.random() < .55 - c.accusa * .4 ? fid : '';
+    if (chi) { const f = V.fatti(s, chi).find(y => y.p <= -.5), N = V.nome(s, chi); return V.agisci(s, { a, t: 'dif', x: chi, f, umore: 'calmo', testo: `${caso(FRASI.dif).replaceAll('{x}', N)}${f ? ` ${N} ${f.x}.` : ''}` }); }
+    const x = V.bersaglio(s, a), forte = lupo ? V.pubblico(s, x) : V.sosp(s, a, x);
+    if (x && !dette(a, x) && (forte > .9 || Math.random() < .25 + c.accusa * .5)) {
+      const eco = V.cerca(s, 'acc', 0, x, s.g).filter(e => e.a !== a && s.ids.includes(e.a)).at(-1)?.a;
+      return V.agisci(s, V.accusa(s, a, x, eco && Math.random() < .3 + c.gregge * .6 ? eco : ''));
+    }
+    if (V.vivi(s).includes('tu') && !V.cerca(s, 'parla', 'tu', 0, s.g).length && o.n > 5 && !o.chiesto) { o.chiesto = 1; return V.agisci(s, { a, t: 'parla', x: 'tu', umore: 'calmo', testo: caso(FRASI.silenzio).replaceAll('{x}', s.nome) }); }
+    const g = lupo || Math.random() < .5 ? V.gaffe(s, a) : '';
+    return V.agisci(s, g ? { a, t: 'parla', gaffe: 1, umore: 'ansia', testo: g } : { a, t: 'parla', umore: 'calmo', testo: V.nuovaFrase(s, a) });
+  },
+  /* una battuta non ancora sentita in questa partita */
+  nuovaFrase(s, a) {
+    s.dette = s.dette || {};
+    const l = [...VOCE[a].dice.filter(x => !s.dette[x]), ...(Math.random() < .35 ? FRASI.dice2.filter(x => !s.dette[x]) : [])], f = caso(l.length ? l : FRASI.dice2.filter(x => !s.dette[x]).concat(FRASI.pausa));
+    if (!FRASI.pausa.includes(f)) s.dette[f] = 1;
+    return f;
+  },
+  /* risposta a una domanda del giocatore: chi, perche, ruolo */
+  rispondi(s, b, q) {
+    if (q === 'ruolo') { const m = V.dichiara(s, b, false), g = s.r[b] === 'lupo' ? V.gaffe(s, b) : ''; if (g) { m.testo = g + ' ' + m.testo; m.gaffe = 1; m.umore = 'ansia'; } return V.agisci(s, m); }
+    if (q === 'chi') { const x = V.bersaglio(s, b); return V.agisci(s, x ? V.accusa(s, b, x) : { a: b, t: 'parla', umore: 'calmo', testo: 'Non saprei proprio.' }); }
+    const e = V.cerca(s, 'voto', b).at(-1), N = V.nome(s, e.x), g = V.gaffe(s, b);
+    if (g) return V.agisci(s, { a: b, t: 'parla', gaffe: 1, umore: 'ansia', testo: `${N}? ${g}` });
+    const f = V.cerca(s, 'acc', b, e.x, e.g).length, altri = V.cerca(s, 'voto', 0, e.x, e.g).length > 2;
+    return V.agisci(s, { a: b, t: 'parla', umore: 'calmo', testo: (f ? caso(FRASI.perche.detto) : altri && (V.c(b).gregge > .4 || s.r[b] === 'lupo') ? caso(FRASI.perche.massa) : caso(FRASI.perche.istinto)).replaceAll('{x}', N) });
+  },
+
+  /* ----- voto e notte ----- */
+  voto(s, b, cand) {
+    const c = V.c(b), v = (cand || V.vivi(s)).filter(j => j !== b), n = j => V.cerca(s, 'acc', 0, j, s.g).length;
+    if (s.r[b] === 'lupo') {
+      const altri = v.filter(j => s.r[j] !== 'lupo'), socio = v.find(j => s.r[j] === 'lupo');
+      if (!altri.length || (socio && n(socio) >= V.vivi(s).length * .4 && Math.random() < c.bugia * .7)) return socio || v[0];
+      return altri.map(j => [n(j) * .6 + V.pubblico(s, j) * .5 + Math.random() * .6, j]).sort((x, y) => y[0] - x[0])[0][1];
+    }
+    return v.map(j => [V.sosp(s, b, j) + n(j) * c.gregge * .3 + Math.random() * .3, j]).sort((x, y) => y[0] - x[0])[0][1];
+  },
+  conta(voti) { const c = {}; Object.values(voti).forEach(x => c[x] = (c[x] || 0) + 1); const m = Math.max(...Object.values(c)); return { c, primi: Object.keys(c).filter(k => c[k] === m) }; },
+  segna(s, voti) { Object.entries(voti).forEach(([a, x]) => s.log.push({ g: s.g, t: 'voto', a, x, r: '' })); },
+  condanna(s, i) { s.morti[i] = { g: s.g, come: 'rogo', r: s.r[i] }; },
+  preda(s) {
+    const lupi = V.vivi(s).filter(i => s.r[i] === 'lupo');
+    /* la prima notte chi gioca è al sicuro: morire subito non è divertente */
+    return V.vivi(s).filter(i => s.r[i] !== 'lupo' && !(s.g === 1 && i === 'tu')).map(j => {
+      const d = V.cerca(s, 'dice', j).at(-1)?.r;
+      return [lupi.reduce((t, l) => t + V.cerca(s, 'acc', j, l).length * .7 + V.cerca(s, 'voto', j, l).length * .7, 0) - V.pubblico(s, j) * .35 + (d === 'guardia' ? 1.2 : d === 'massone' ? .8 : 0) + Math.random() * 1.6, j];
+    }).sort((x, y) => y[0] - x[0])[0][1];
+  },
+  protegge(s, g) { return V.vivi(s).filter(j => j !== s.prec).map(j => { const d = V.cerca(s, 'dice', j).at(-1)?.r; return [(j === g ? .5 : -V.sosp(s, g, j) * .5) + (d === 'massone' ? .7 : 0) + V.cerca(s, 'acc', j).length * .15 + Math.random() * 1.2, j]; }).sort((x, y) => y[0] - x[0])[0][1]; },
+  /* chiude la notte: apre il giorno s.g (il primo giorno è g = 1) */
+  notte(s, preda, scudo) {
+    const g = V.vivi(s).find(i => s.r[i] === 'guardia');
+    preda = preda || V.preda(s); scudo = g ? scudo || V.protegge(s, g) : '';
+    s.prec = scudo; const salvo = preda === scudo;
+    if (!salvo) s.morti[preda] = { g: s.g, come: 'notte', r: s.r[preda] };
+    return { preda, salvo };
+  }
+};
+/* ===== PAGINA ===== */
+{
+const app = document.getElementById('app'), foglio = document.getElementById('foglio');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('villaggio.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('villaggio.' + k, JSON.stringify(v)); } catch {} } };
+const RUOLO = {
+  lupo: ['Lupo', 'Di notte scegli chi sbranare. Di giorno fingi di essere innocente e fai condannare qualcun altro. Vincete quando siete tanti quanti gli altri.'],
+  guardia: ['Guardia del corpo', 'Ogni notte proteggi una persona, anche te, ma mai la stessa due notti di fila. Vinci col villaggio.'],
+  massone: ['Massone', 'Conosci l’altro massone, quindi sai che è innocente. Se ti dichiari, può confermarlo. Vinci col villaggio.'],
+  villico: ['Villico', 'Nessun potere: ascolta, confronta parole e voti, e scopri chi mente. Vinci col villaggio.']
+};
+/* --- volti: aspetto e umore --- */
+const LOOK = {
+  berta: { pelle: '#f2c6a0', cap: '#c8552b', h: 'fazzoletto', col: '#d94f38', g: 1.12, guance: 1 }, cosimo: { pelle: '#d9a679', cap: '#8b8378', h: 'cappello', col: '#6f7f4a', barba: '#a39a8c', g: .95 },
+  fosca: { pelle: '#f3d2b5', cap: '#4b3428', h: 'chignon', col: '#5f8fb0', g: .95 }, gino: { pelle: '#eeb48f', cap: '#5a3520', h: 'calvo', col: '#7c4a86', baffi: '#5a3520', g: 1.15, guance: 1 },
+  dora: { pelle: '#e8bd98', cap: '#2f2733', h: 'caschetto', col: '#2f6f73', occhiali: 1, g: .94 }, elmo: { pelle: '#c98f64', cap: '#1f1a1c', h: 'corti', col: '#4d4d57', barba: '#1f1a1c', g: 1.1 },
+  ambrogio: { pelle: '#f0cba8', cap: '#d8d4cc', h: 'tonsura', col: '#1d1a24', colletto: 1, g: 1.02 }, irma: { pelle: '#e9c9ad', cap: '#8e9aa0', h: 'lunghi', col: '#4e7a4c', g: .92 },
+  nando: { pelle: '#f1c39c', cap: '#b3662a', h: 'berretto', col: '#2d5a9a', g: .93 }, tu: { pelle: '#efc39d', cap: '#3a2a22', h: 'corti', col: '#c9301c', g: 1 }
+};
+function volto(i, umore) {
+  const l = LOOK[i], rx = 23 * l.g, c = l.cap, H = {
+    dietro: { lunghi: `<path fill="${c}" d="M24 44C22 12 78 12 76 44L82 92H18Z"/>`, caschetto: `<path fill="${c}" d="M23 46C20 12 80 12 77 46V68H23Z"/>`, chignon: `<circle fill="${c}" cx="50" cy="15" r="11"/>` }[l.h] || '',
+    sopra: { fazzoletto: `<path fill="${l.col}" d="M23 42C22 12 78 12 77 42 62 28 38 28 23 42Z"/><circle fill="#fff8" cx="40" cy="26" r="2.5"/><circle fill="#fff8" cx="52" cy="22" r="2.5"/><circle fill="#fff8" cx="63" cy="28" r="2.5"/>`,
+      cappello: `<path fill="#a98448" d="M12 36Q50 20 88 36 50 44 12 36Z"/><path fill="#c49c5a" d="M31 32Q34 9 50 10T69 32Q50 38 31 32Z"/>`, chignon: `<path fill="${c}" d="M26 44C24 16 76 16 74 44 68 28 36 26 26 44Z"/>`, calvo: `<path fill="${c}" d="M25 48q-3-12 3-20 1 12 0 20zM75 48q3-12-3-20-1 12 0 20z"/>`,
+      caschetto: `<path fill="${c}" d="M25 44C24 16 76 16 75 44L70 36H30Z"/>`, corti: `<path fill="${c}" d="M25 42C22 14 78 14 75 42 70 30 60 34 50 29 40 34 32 30 25 42Z"/>`, tonsura: `<path fill="${c}" d="M25 46Q22 30 32 25 29 36 28 46zM75 46Q78 30 68 25 71 36 72 46z"/>`,
+      lunghi: `<path fill="${c}" d="M25 46C24 16 76 16 75 46 70 32 56 24 50 24S30 32 25 46Z"/>`, berretto: `<path fill="${l.col}" d="M24 34Q26 12 50 12T76 34Z"/><path fill="#1c3b69" d="M22 34H78Q84 40 74 40H26Q18 40 22 34Z"/>` }[l.h] || '' };
+  const s = { ira: 'M34 40l11 5M66 40l-11 5', ansia: 'M34 43l11-5M66 43l-11-5', calmo: 'M34 41h11M66 41H55' }[umore] || 'M34 41h11M66 41H55', b = { ira: 'M42 68q8-6 16 0', ansia: 'M42 66q4-4 8 0t8 0', calmo: 'M42 65q8 5 16 0' }[umore] || 'M42 65q8 5 16 0';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${H.dietro}<path fill="${l.col}" d="M12 100Q16 78 50 78T88 100Z"/>${l.colletto ? '<path fill="#fff" d="M43 78h14v8H43z"/>' : ''}<path fill="${l.pelle}" d="M42 66h16v14q-8 6-16 0z"/><ellipse fill="${l.pelle}" cx="50" cy="50" rx="${rx}" ry="27"/>${l.barba ? `<path fill="${l.barba}" d="M${50 - rx} 52Q${50 - rx} 82 50 82T${50 + rx} 52Q62 60 50 59T${50 - rx} 52Z"/>` : ''}${l.guance ? '<circle fill="#d9534f55" cx="35" cy="57" r="5"/><circle fill="#d9534f55" cx="65" cy="57" r="5"/>' : ''}<circle fill="#241a20" cx="40" cy="49" r="3.2"/><circle fill="#241a20" cx="60" cy="49" r="3.2"/>${l.occhiali ? '<g fill="none" stroke="#241a20" stroke-width="2"><circle cx="40" cy="49" r="8"/><circle cx="60" cy="49" r="8"/><path d="M48 49h4"/></g>' : ''}<path stroke="#241a20" stroke-width="3" stroke-linecap="round" fill="none" d="${s}"/><path stroke="${l.barba ? '#f3d9c4' : '#7d2f2a'}" stroke-width="2.6" stroke-linecap="round" fill="none" d="${b}"/>${l.baffi ? `<path fill="${l.baffi}" d="M50 58q-10-3-15 5 8 2 15-1 7 3 15 1-5-8-15-5z"/>` : ''}${umore === 'ansia' ? '<path fill="#7cc4e8" d="M74 34q-5 8 0 10 5-2 0-10z"/>' : ''}${H.sopra}</svg>`;
+}
+
+let S = null, giro = 0, salta = null, parlante = '', umori = {}, scelta = null, uscita = null;
+const N = i => esc(V.nome(S, i)), io = () => S.r.tu, vivo = () => !S.morti.tu;
+const salva = () => mem.set('partita', S && !S.vince ? { ...S, oggi: null } : null);
+const STOP = Symbol('stop');
+/* attesa: un tocco sulla chat la salta; se la partita viene lasciata, interrompe tutto */
+const pausa = ms => { const g = giro; return new Promise((ok, no) => { const f = () => { clearTimeout(t); salta = null; g === giro ? ok() : no(STOP); }; const t = setTimeout(f, ms); salta = f; }); };
+const attendi = () => { const g = giro; return new Promise((ok, no) => { uscita = x => { uscita = null; g === giro ? ok(x) : no(STOP); }; }); };
+
+/* --- tavolo --- */
+function tavolo(titolo, tempo) {
+  document.body.className = tempo;
+  app.innerHTML = `<div id="gioco"><header class="cielo"><div class="barra"><h2>${titolo}</h2><button data-foglio="ruolo">${RUOLO[io()][0].split(' ')[0]}</button><button data-foglio="taccuino">Taccuino</button><button data-foglio="menu" aria-label="Menu">☰</button></div><div class="gente" id="gente" style="--col:${S.n === 6 ? 3 : S.n === 8 ? 4 : 5}"></div></header><div id="chat" role="log" aria-live="polite"></div><div id="azioni"></div></div>`;
+  gente();
+}
+function gente() {
+  const e = document.getElementById('gente'); if (!e) return;
+  const soci = V.soci(S, 'tu'), n = {}; if (S.fase === 'giorno') V.cerca(S, 'acc', 0, 0, S.g).forEach(a => (n[a.x] = n[a.x] || new Set()).add(a.a));
+  const SEG = { lupo: 'sospetto', ok: 'fidato', boh: 'dubbio' };
+  e.innerHTML = S.ids.map(i => { const m = S.morti[i], ok = scelta?.includes(i);
+    return `<button type="button" class="p ${m ? 'morto' : ''} ${ok ? 'scegli' : ''} ${parlante === i ? 'parla' : ''}" data-p="${i}" ${scelta && !ok ? 'disabled' : ''}>${volto(i, m ? 'calmo' : umori[i])}<span>${N(i)}</span><em>${m ? NOMERUOLO[m.r] : i === 'tu' ? 'tu' : !vivo() ? NOMERUOLO[S.r[i]] : soci.includes(i) ? NOMERUOLO[S.r[i]] : SEG[S.note[i]] || ''}</em>${!m && n[i] ? `<b aria-label="accuse di oggi">${n[i].size}</b>` : ''}</button>`; }).join('');
+}
+const chat = h => { const c = document.getElementById('chat'); if (!c) return; c.insertAdjacentHTML('beforeend', h); c.scrollTop = c.scrollHeight; };
+const fatto = (t, g) => chat(`<p class="fatto ${g ? 'g' : ''}" style="margin:0 auto">${t}</p>`);
+const azioni = h => { const a = document.getElementById('azioni'); if (a) { a.innerHTML = h; const c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; } };
+async function dice(m) {
+  if (!m) return;
+  parlante = m.a; umori[m.a] = m.umore || 'calmo'; gente();
+  if (m.a !== 'tu') await pausa(450);
+  chat(`<div class="m ${m.a === 'tu' ? 'io' : ''} ${m.t === 'acc' ? 'acc' : ''}">${m.a === 'tu' ? '' : volto(m.a, m.umore)}<div>${m.a === 'tu' ? '' : `<strong>${N(m.a)}</strong>`}${esc(m.testo)}</div></div>`);
+  await pausa(m.a === 'tu' ? 500 : 800 + Math.min(1900, m.testo.length * 26));
+  parlante = ''; gente();
+}
+/* fa scegliere una persona toccandone il volto */
+async function chi(testo, lista, annulla) {
+  scelta = lista; gente(); azioni(`<p>${testo}</p>${annulla ? '<button class="tutta" data-r="">Annulla</button>' : ''}`);
+  const x = await attendi(); scelta = null; gente(); return x;
+}
+const opzioni = (testo, o) => { azioni(`${testo ? `<p>${testo}</p>` : ''}${o.map(([k, t, c]) => `<button data-r="${k}" class="${c || ''}">${t}</button>`).join('')}`); return attendi(); };
+const elenco = (testo, o) => { azioni(`<p>${testo}</p><div class="lista">${o.map(([k, t]) => `<button data-r="${k}">${t}</button>`).join('')}</div>`); return attendi(); };
+
+/* --- fasi --- */
+async function notte() {
+  S.fase = 'notte'; umori = {}; salva(); tavolo('Notte ' + S.g, '');
+  fatto(S.g === 1 ? 'Il sole è calato sul villaggio. Qualcuno, stanotte, non dorme.' : 'Le finestre si chiudono, una dopo l’altra.');
+  let preda = '', scudo = '';
+  if (vivo() && S.g === 1) { const so = V.soci(S, 'tu'); fatto(`Sei ${io() === 'guardia' ? 'la guardia del corpo' : 'un ' + io()}.${so.length ? ` ${io() === 'lupo' ? 'Il tuo compagno di branco è' : 'L’altro massone è'} ${so.map(N).join(', ')}.` : ''}`, 1); }
+  if (vivo() && io() === 'lupo') {
+    const v = V.vivi(S).filter(i => S.r[i] !== 'lupo'), socio = V.soci(S, 'tu').find(i => !S.morti[i]), idea = V.preda(S);
+    if (socio) await dice({ a: socio, umore: 'calmo', testo: `Io direi ${V.nome(S, idea)}. ${V.cerca(S, 'acc', idea, 0).some(e => S.r[e.x] === 'lupo') ? 'Ci sta addosso.' : 'Ma decidi tu.'}` });
+    preda = await chi('Chi sbranate stanotte?', v);
+  } else if (vivo() && io() === 'guardia') scudo = await chi(`Chi proteggi stanotte?${S.prec ? ` Non puoi ripetere ${N(S.prec)}.` : ''}`, V.vivi(S).filter(i => i !== S.prec));
+  else await opzioni('', [['ok', vivo() ? 'Vai a dormire' : 'Lascia passare la notte', 'vai tutta']]);
+  azioni('');
+  const e = V.notte(S, preda, scudo);
+  S.vince = V.vincitore(S);
+  /* alba */
+  tavolo('Alba ' + S.g, 'alba'); await pausa(500);
+  if (e.salvo) fatto(io() === 'guardia' && vivo() ? `I lupi hanno attaccato ${N(e.preda)}, ma c’eri tu alla porta.` : 'I lupi hanno attaccato, ma la guardia ha fermato tutto. Siete ancora tutti qui.', 1);
+  else { fatto(e.preda === 'tu' ? 'I lupi sono venuti a prenderti.' : `I lupi hanno sbranato ${N(e.preda)}.`, 1); await pausa(900); if (e.preda !== 'tu') fatto(`Era ${ERA(S.r[e.preda])}.`); }
+  const indizi = Object.keys(S.morti).includes(e.preda) && !e.salvo ? V.vivi(S).filter(j => V.cerca(S, 'acc', e.preda, j, S.g - 1).length || V.cerca(S, 'voto', e.preda, j, S.g - 1).length) : [];
+  if (indizi.length && e.preda !== 'tu') { await pausa(900); fatto(`Ieri ce l’aveva con ${indizi.map(N).join(' e ')}. Un caso?`); }
+  if (e.preda === 'tu' && !e.salvo) { await pausa(700); fatto('Ora sei un fantasma: vedi il ruolo di tutti, ma nessuno può sentirti.'); gente(); }
+  if (S.vince) { await opzioni('', [['ok', 'Come è finita?', 'vai tutta']]); return; }
+  if (!vivo() && e.preda === 'tu' && !e.salvo) { if (await opzioni('', [['ok', 'Resta a guardare', 'vai'], ['fine', 'Vai alla fine']]) === 'fine') return corri(); }
+  else await opzioni('', [['ok', 'Tutti in piazza', 'vai tutta']]);
+}
+async function giorno() {
+  S.fase = 'giorno'; V.apri(S); umori = {}; tavolo('Giorno ' + S.g, 'giorno'); azioni('<p class="soft">Tocca la chat per andare più veloce.</p>');
+  fatto(S.g === 1 ? 'Il villaggio si riunisce in piazza.' : `Restate in ${V.vivi(S).length}. Si ricomincia.`);
+  for (let i = 0; i < 3; i++) await dice(V.parla(S));
+  for (let t = 3; t > 0; t--) {
+    if (!vivo()) { for (let i = 0; i < 2; i++) await dice(V.parla(S)); continue; }
+    if (!await turno(t)) break;
+    azioni('<p class="soft">Il villaggio parla…</p>');
+    for (let i = 0; i < 2; i++) await dice(V.parla(S));
+  }
+  await voto();
+}
+/* il giocatore prende la parola; false = si vota subito */
+async function turno(t) {
+  const altri = V.vivi(S).filter(i => i !== 'tu');
+  for (;;) {
+    const ap = S.oggi.aperta?.x === 'tu' ? S.oggi.aperta.a : '', haVotato = altri.filter(i => V.cerca(S, 'voto', i).length);
+    const k = await opzioni(ap ? `${N(ap)} ti accusa. Cosa rispondi?` : t === 1 ? 'Ultima parola prima del voto.' : `A te la parola: ti restano ${t} interventi.`, [...(ap ? [['scusa', 'Mi difendo'], ['ribatti', `Accuso ${N(ap)}`]] : []), ['acc', 'Accusa'], ['dif', 'Difendi'], ['chiedi', 'Fai una domanda'], ['dice', 'Dichiara il ruolo'], ['zitto', 'Ascolta'], ['voto', 'Si vota!', 'vai']]);
+    if (k === 'voto') return false;
+    if (k === 'zitto') return true;
+    if (k === 'scusa') {
+      const pro = V.fatti(S, 'tu').find(f => f.p <= -.5 && 'vda'.includes(f.k[0]));
+      await dice(V.agisci(S, { a: 'tu', t: 'scusa', testo: pro ? `Guardate i fatti. ${V.io(pro.x)}.` : caso(FRASI.scusa) })); if (pro) V.bot(S).forEach(b => S.pers[b].tu -= .15); return true;
+    }
+    if (k === 'acc' || k === 'ribatti' || k === 'dif') {
+      const x = k === 'ribatti' ? ap : await chi(k === 'dif' ? 'Chi difendi?' : 'Chi accusi?', altri, true); if (!x) continue;
+      const f = V.fatti(S, x).filter(y => k === 'dif' ? y.p < 0 : y.p > 0).slice(0, 5);
+      const q = await elenco(k === 'dif' ? `Perché difendi ${N(x)}?` : `Che prove hai contro ${N(x)}?`, [...f.map((y, i) => [i, esc(y.x[0].toUpperCase() + y.x.slice(1)) + '.']), ['no', k === 'dif' ? 'Nessuna prova: mi fido.' : 'Nessuna prova: è una sensazione.'], ['', 'Annulla']]);
+      if (q === '') continue;
+      const p = f[q], n = V.nome(S, x), mot = p ? (p.k[0] === 'n' ? p.x[0].toUpperCase() + p.x.slice(1) : `${n} ${p.x}`) + '.' : '';
+      await dice(V.agisci(S, { a: 'tu', t: k === 'dif' ? 'dif' : 'acc', x, f: p, testo: k === 'dif' ? `Per me ${n} è innocente. ${mot}`.trim() : `Io accuso ${n}. ${mot || 'Non ho prove, è una sensazione.'}` }));
+      return true;
+    }
+    if (k === 'chiedi') {
+      const x = await chi('A chi fai la domanda?', altri, true); if (!x) continue;
+      const n = V.nome(S, x), v = V.cerca(S, 'voto', x).at(-1);
+      const q = await elenco(`Cosa chiedi a ${N(x)}?`, [['chi', 'Chi sospetti?'], ...(v ? [['perche', `Perché hai votato ${v.x === 'tu' ? 'me' : N(v.x)}?`]] : []), ['ruolo', 'Che ruolo hai?'], ['', 'Annulla']]);
+      if (!q) continue;
+      await dice(V.agisci(S, { a: 'tu', t: 'parla', testo: `${n}, ${{ chi: 'chi sospetti?', perche: `perché hai votato ${v && (v.x === 'tu' ? 'me' : V.nome(S, v.x))}?`, ruolo: 'che ruolo hai?' }[q]}` }));
+      azioni('<p class="soft">…</p>'); await dice(V.rispondi(S, x, q)); return true;
+    }
+    if (k === 'dice') {
+      const q = await elenco('Puoi dire la verità o mentire. Chi conosce il ruolo vero, però, può smentirti.', [['villico', 'Sono villico'], ['guardia', 'Sono la guardia'], ...(S.ids.some(i => S.r[i] === 'massone') ? [['massone', 'Sono massone']] : []), ['', 'Annulla']]);
+      if (!q) continue;
+      await dice(V.agisci(S, { a: 'tu', t: 'dice', r: q, testo: caso(FRASI.dice[q]) })); return true;
+    }
+  }
+}
+async function voto() {
+  let cand = null;
+  for (let giro2 = 0; giro2 < 2; giro2++) {
+    fatto(cand ? `Parità! Ballottaggio tra ${cand.map(N).join(' e ')}.` : 'È il momento di votare.', 1);
+    const voti = {};
+    if (vivo() && !(cand && cand.every(c => c === 'tu'))) voti.tu = await chi(cand ? 'Chi condanni?' : 'Chi condanni? Tocca un volto.', (cand || V.vivi(S)).filter(i => i !== 'tu'));
+    azioni('<p class="soft">Si contano i voti…</p>');
+    mescola(V.bot(S)).forEach(b => { if (!cand || cand.some(c => c !== b)) voti[b] = V.voto(S, b, cand); });
+    if (!cand) V.segna(S, voti);
+    for (const [a, x] of Object.entries(voti)) { parlante = a; gente(); fatto(`${N(a)} vota <b>${N(x)}</b>`); await pausa(520); }
+    parlante = ''; gente(); await pausa(500);
+    const { primi } = V.conta(voti);
+    if (primi.length === 1) {
+      const x = primi[0]; V.condanna(S, x); gente(); fatto(x === 'tu' ? 'Il villaggio ha scelto te.' : `Il villaggio condanna ${N(x)}.`, 1); await pausa(1100);
+      fatto(x === 'tu' ? `Eri ${ERA(io())}.` : `Era ${ERA(S.r[x])}${S.r[x] === 'lupo' ? '!' : '…'}`, 1); break;
+    }
+    if (cand) { fatto('Ancora parità: oggi non si condanna nessuno.', 1); break; }
+    cand = primi; await pausa(700);
+  }
+  S.vince = V.vincitore(S);
+  const mio = S.morti.tu?.come === 'rogo' && S.morti.tu.g === S.g;
+  if (!S.vince && mio) { if (await opzioni('Ora sei un fantasma.', [['ok', 'Resta a guardare', 'vai'], ['fine', 'Vai alla fine']]) === 'fine') return corri(true); }
+  else await opzioni('', [['ok', S.vince ? 'Come è finita?' : 'Cala la notte', 'vai tutta']]);
+  if (!S.vince) { S.g++; S.fase = 'notte'; salva(); }
+}
+/* finisce la partita senza mostrarla; dopoVoto: il giorno corrente è già concluso */
+function corri(dopoVoto) {
+  let salto = dopoVoto;
+  for (let k = 0; k < 40; k++) {
+    if (!salto) {
+      S.fase = 'giorno'; V.apri(S); for (let i = 0; i < S.n; i++) V.parla(S);
+      const v = {}; V.bot(S).forEach(b => v[b] = V.voto(S, b)); V.segna(S, v); const { primi } = V.conta(v); if (primi.length === 1) V.condanna(S, primi[0]);
+      if (S.vince = V.vincitore(S)) return;
+    }
+    salto = false; S.g++; S.fase = 'notte'; V.notte(S);
+    if (S.vince = V.vincitore(S)) return;
+  }
+}
+function finale() {
+  const mio = io() === 'lupo' ? 'lupi' : 'villaggio', vinto = S.vince === mio, st = mem.get('conti', { v: 0, p: 0 }); st[vinto ? 'v' : 'p']++; mem.set('conti', st); mem.set('partita', null);
+  document.body.className = S.vince === 'villaggio' ? 'alba' : '';
+  const lupi = S.ids.filter(i => S.r[i] === 'lupo'), rac = [];
+  lupi.filter(l => l !== 'tu').forEach(l => {
+    const d = S.log.find(e => e.t === 'dif' && e.a === l && S.r[e.x] === 'lupo'), g = S.log.find(e => e.t === 'gaffe' && e.a === l), b = S.log.find(e => e.t === 'dice' && e.a === l && e.r !== 'villico'), t = S.log.find(e => e.t === 'voto' && e.a === l && S.r[e.x] === 'lupo');
+    if (b) rac.push(`${N(l)} si è finto ${b.r}`.replace('si è finto guardia', 'ha detto di essere la guardia').replace('si è finto massone', 'ha detto di essere massone') + ` il giorno ${b.g}.`);
+    if (d) rac.push(`Il giorno ${d.g} ${N(l)} ha difeso ${N(d.x)}, altro lupo.`); if (g) rac.push(`Il giorno ${g.g} a ${N(l)} è scappata una frase di troppo.`); if (t) rac.push(`Il giorno ${t.g} ${N(l)} ha votato contro il proprio compagno, per salvarsi.`);
+  });
+  const ce = V.cerca(S, 'acc', 'tu').find(e => S.r[e.x] === 'lupo'); if (ce && io() !== 'lupo') rac.push(`Tu avevi accusato ${N(ce.x)} già il giorno ${ce.g}.`);
+  app.innerHTML = `<div class="pagina"><h1>${vinto ? 'Hai vinto' : 'Hai perso'}</h1><p>${S.vince === 'lupi' ? 'I lupi si sono presi il villaggio' : 'Il villaggio è salvo'}, al giorno ${S.g}.</p>
+  <div class="gente" style="--col:${S.n === 6 ? 3 : S.n === 8 ? 4 : 5};margin:16px 0">${S.ids.map(i => `<div class="p ${S.morti[i] ? 'morto' : ''}">${volto(i, S.r[i] === 'lupo' ? 'ira' : 'calmo')}<span>${N(i)}</span><em>${NOMERUOLO[S.r[i]]}</em></div>`).join('')}</div>
+  ${rac.length ? `<h3>Cosa ti era sfuggito</h3><ul>${rac.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<p class="soft">Finora: ${st.v} ${st.v === 1 ? 'vinta' : 'vinte'}, ${st.p} ${st.p === 1 ? 'persa' : 'perse'}.</p>
+  <button class="vai" data-nuova>Gioca ancora</button><button data-casa style="margin-top:10px">Torna all’inizio</button></div>`;
+  scrollTo(0, 0);
+}
+async function gioca() {
+  const g = ++giro;
+  try { while (!S.vince) { await notte(); if (S.vince) break; await giorno(); } if (g === giro) finale(); }
+  catch (e) { if (e !== STOP) { console.error(e); if (g === giro) casa('Qualcosa si è inceppato. Puoi riprendere dall’ultima notte.'); } }
+}
+function via(n) { const nome = mem.get('nome', '') || 'Tu'; S = V.nuova(nome, n); gioca(); }
+function ferma() { giro++; salta?.(); uscita?.(); scelta = null; parlante = ''; S = null; }
+
+/* --- inizio --- */
+function casa(msg) {
+  document.body.className = ''; const p = mem.get('partita', null), n = mem.get('n', 8), st = mem.get('conti', { v: 0, p: 0 });
+  app.innerHTML = `<div class="pagina"><h1>Il villaggio di Lupus</h1><p>Lupus in Fabula da giocare da soli. Ogni abitante ha il suo carattere, ricorda quello che dite e, se serve, mente.</p>
+  ${msg ? `<p role="alert"><b>${msg}</b></p>` : ''}${p?.v === 1 ? `<button class="vai" data-riprendi style="margin-bottom:16px">Riprendi dal giorno ${p.g}</button>` : ''}
+  <label for="nome"><b>Il tuo nome</b></label><input id="nome" maxlength="14" autocomplete="off" value="${esc(mem.get('nome', ''))}"><b>In quanti si gioca</b><div class="tre">${[6, 8, 10].map(k => `<button data-n="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div>
+  <button class="${p?.v === 1 ? '' : 'vai'}" data-nuova>Nuova partita</button><button data-foglio="regole" style="margin-top:10px">Come si gioca</button>${st.v + st.p ? `<p class="soft" style="margin-top:14px">Finora: ${st.v} ${st.v === 1 ? 'vinta' : 'vinte'}, ${st.p} ${st.p === 1 ? 'persa' : 'perse'}.</p>` : ''}
+  <h2 style="margin-top:28px">Gli abitanti</h2><div class="cast">${Object.entries(GENTE).map(([i, c]) => `<div>${volto(i, 'calmo')}<p><b>${c.n}</b>, ${c.m}<br><span class="soft">${c.d}</span></p></div>`).join('')}</div></div>`;
+}
+
+/* --- fogli --- */
+function apriFoglio(k) {
+  const t = document.getElementById('ft'), c = document.getElementById('fin');
+  if (k === 'regole') { t.textContent = 'Come si gioca'; c.innerHTML = `<p>Tra gli abitanti si nascondono i lupi: uno se siete in 6, due se siete in 8 o in 10. Ogni notte sbranano qualcuno, ogni giorno il villaggio discute e condanna una persona. Di chi muore si scopre il ruolo.</p><h3>Come ragionare</h3><ul><li>Chi ha <b>difeso un lupo</b> è molto sospetto.</li><li>Guarda <b>chi ha votato chi</b>: i lupi si proteggono.</li><li>Se la vittima della notte <b>accusava qualcuno</b>, chiediti perché.</li><li>Chi <b>accusa uno e vota un altro</b> si contraddice.</li><li>Una <b>frase strana</b> può essere nervosismo, o un lupo che si tradisce.</li></ul><h3>Il tuo turno</h3><p>Ogni giorno hai tre interventi. Le accuse con una prova convincono molto di più di una sensazione. Il taccuino raccoglie le prove da solo.</p>${Object.values(RUOLO).map(([a, b]) => `<div class="scheda"><h3>${a}</h3><p style="margin:4px 0 0">${b}</p></div>`).join('')}`; }
+  if (k === 'ruolo') { const so = V.soci(S, 'tu'); t.textContent = 'Il tuo ruolo'; c.innerHTML = `<h3>${RUOLO[io()][0]}</h3><p>${RUOLO[io()][1]}</p>${so.length ? `<p><b>Con te: ${so.map(N).join(', ')}.</b></p>` : ''}`; }
+  if (k === 'menu') { t.textContent = 'Menu'; c.innerHTML = `<button data-foglio="regole">Come si gioca</button><button data-casa style="margin-top:10px">Esci dalla partita</button><p class="soft" style="margin-top:10px">Se esci, potrai riprendere dall’ultima notte.</p>`; }
+  if (k === 'taccuino') {
+    t.textContent = 'Taccuino';
+    const con = {}; S.ids.forEach(i => con[i] = S.r[i]); const m = {}; Object.values(con).forEach(r => m[r] = (m[r] || 0) + 1);
+    c.innerHTML = `<p>In questa partita: ${m.lupo} ${m.lupo > 1 ? 'lupi' : 'lupo'}, ${m.massone ? m.massone + ' massoni, ' : ''}1 guardia, ${m.villico} villici.</p>` + [...S.ids].sort((a, b) => !!S.morti[a] - !!S.morti[b]).filter(i => i !== 'tu' || S.g > 1).map(i => {
+      const d = S.morti[i], f = V.fatti(S, i), v = V.cerca(S, 'voto', i), a = V.cerca(S, 'acc', i), r = V.cerca(S, 'dice', i).at(-1);
+      return `<div class="scheda"><div class="chi">${volto(i, 'calmo')}<div><h3>${N(i)}</h3><span class="soft">${d ? `Fuori dal giorno ${d.g}: era ${ERA(d.r)}` : i === 'tu' ? 'Tu' : GENTE[i].m + (r ? `. Dice di essere ${ERA(r.r)}` : '')}</span></div></div>
+      ${a.length || v.length ? `<ul>${Array.from({ length: S.g }, (_, k) => k + 1).map(g => { const x = [...new Set(a.filter(e => e.g === g).map(e => N(e.x)))], y = v.find(e => e.g === g); return x.length || y ? `<li><b>Giorno ${g}:</b> ${[x.length ? 'ha accusato ' + x.join(', ') : '', y ? 'ha votato ' + N(y.x) : ''].filter(Boolean).join('; ')}</li>` : ''; }).join('')}</ul>` : ''}
+      ${!d && f.length ? `<ul>${f.map(y => `<li class="${y.p > 0 ? 'contro' : 'pro'}">${esc(y.x[0].toUpperCase() + y.x.slice(1))}</li>`).join('')}</ul>` : ''}
+      ${!d && i !== 'tu' ? `<div class="segni">${[['ok', 'Mi fido'], ['boh', 'Dubbio'], ['lupo', 'Sospetto']].map(([k2, t2]) => `<button data-segno="${i}:${k2}" aria-pressed="${S.note[i] === k2}">${t2}</button>`).join('')}</div>` : ''}</div>`; }).join('');
+  }
+  if (!foglio.open) { foglio.showModal(); document.getElementById('chiudi').blur(); } foglio.scrollTop = 0;
+}
+document.getElementById('chiudi').onclick = () => foglio.close();
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) { if (e.target.closest('#chat')) salta?.(); return; }
+  const d = b.dataset;
+  if (d.foglio) apriFoglio(d.foglio);
+  else if (d.segno) { const [i, k] = d.segno.split(':'), y = foglio.scrollTop; S.note[i] = S.note[i] === k ? '' : k; apriFoglio('taccuino'); foglio.scrollTop = y; gente(); }
+  else if ('casa' in d) { foglio.close(); ferma(); casa(); }
+  else if (d.n) { mem.set('nome', document.getElementById('nome').value.trim()); mem.set('n', +d.n); casa(); }
+  else if ('nuova' in d) { const c = document.getElementById('nome'); if (c) mem.set('nome', c.value.trim()); ferma(); via(mem.get('n', 8)); }
+  else if ('riprendi' in d) { S = mem.get('partita', null); S.vince = ''; gioca(); }
+  else if ('r' in d) uscita?.(d.r);
+  else if (d.p) { if (scelta?.includes(d.p)) uscita?.(d.p); else salta?.(); }
+});
+casa();
+}
+</script>
+</body>
+</html>
