@@ -92,7 +92,7 @@ const L = {
     if (s.fase !== 'lobby' || L.problema(c, p.length)) return null;
     const mazzo = [...Array(c.lupi).fill('lupo'), ...Array(c.massoni).fill('massone'), ...(c.guardia ? ['guardia'] : [])];
     s.r = {}; p.forEach((i, x) => s.r[i] = mazzo[x] || 'villico');
-    s.morti = null; s.prec = null; s.ultimo = null; s.vince = null; s.cand = null; s.turno = 1;
+    s.morti = null; s.prec = null; s.ultimo = null; s.vince = null; s.cand = null; s.storia = null; s.frasi = null; s.accuse = null; s.turno = 1;
     return L.fase(s, 'ruoli');
   },
   vincitore(s) {
@@ -144,16 +144,78 @@ const L = {
     const morto = primi.length === 1 ? primi[0] : '';
     if (morto) L.uccidi(s, morto, 'rogo');
     s.cand = null; s.ultimo = { tipo: 'voto', morto, voti };
+    (s.storia = s.storia || {})['t' + s.turno] = voti;
     return L.dopo(s, 'esito');
+  },
+  /* ----- bot: li muove il telefono di chi conduce; usano solo ciò che il loro ruolo può sapere ----- */
+  NOMIBOT: ['Ambrogio', 'Berta', 'Cosimo', 'Dora', 'Elmo', 'Fosca', 'Gino', 'Irma', 'Nando', 'Olga', 'Pino', 'Tosca'],
+  aggiungiBot(s) {
+    if (s.fase !== 'lobby') return null;
+    const usati = L.ids(s).map(i => s.g[i].n), x = L.NOMIBOT.findIndex(n => !usati.includes(n));
+    if (x < 0) return null;
+    s.g['bot' + x] = { n: L.NOMIBOT[x], t: Date.now() + x, on: true, bot: true };
+    return s;
+  },
+  /* chi il bot i può sospettare: non sé stesso né chi sa essere dalla sua parte */
+  sospetti: (s, i) => L.vivi(s).filter(x => x !== i && !(['lupo', 'massone'].includes(s.r[i]) && s.r[x] === s.r[i])),
+  punti(s, i, x) {
+    const ieri = (s.storia || {})['t' + (s.turno - 1)] || {}, u = s.ultimo || {};
+    let p = Math.random() * 2;
+    if (u.tipo === 'notte' && u.morto && ieri[u.morto] === x) p += s.r[i] === 'lupo' ? 0.5 : 1.4;
+    if (ieri[i] === x) p += 0.5;
+    if (Object.entries(ieri).some(([a, b]) => a === x && b === i)) p += 0.8;
+    Object.values(s.accuse || {}).forEach(a => { if (a === x) p += 1; });
+    return p;
+  },
+  migliore(s, i, lista) { return lista.map(x => [L.punti(s, i, x), x]).sort((a, b) => b[0] - a[0])[0]?.[1]; },
+  bot(s) {
+    const v = L.vivi(s), b = v.filter(i => s.g[i].bot), m = L.mosse(s), nuove = {};
+    if (!b.length) return null;
+    if (s.fase === 'ruoli') {
+      if (b.every(i => (s.pronti || {})[i])) return null;
+      s.pronti = s.pronti || {}; b.forEach(i => s.pronti[i] = true); return s;
+    }
+    if (s.fase === 'giorno') {
+      if (s.frasi) return null;
+      s.frasi = {}; b.forEach(i => { const x = L.migliore(s, i, L.sospetti(s, i)); if (x) s.frasi[i] = { x, f: Math.floor(Math.random() * 5) }; });
+      return Object.keys(s.frasi).length ? s : null;
+    }
+    if (s.fase === 'notte') {
+      const lupi = v.filter(i => s.r[i] === 'lupo'), umani = lupi.filter(i => !s.g[i].bot), scelte = [...new Set(umani.map(i => m[i]))];
+      const gia = lupi.map(i => m[i]).find(Boolean), prede = v.filter(i => s.r[i] !== 'lupo');
+      /* con lupi umani i bot aspettano e seguono la loro scelta */
+      const preda = umani.length ? (scelte.length === 1 ? scelte[0] : '') : gia || L.mescola(prede)[0];
+      b.forEach(i => {
+        if (s.r[i] === 'lupo') { if (preda && m[i] !== preda) nuove[i] = preda; }
+        else if (!m[i]) nuove[i] = L.mescola(L.bersagli(s, i))[0];
+      });
+    } else if (s.fase === 'voto') {
+      b.forEach(i => {
+        if (m[i]) return;
+        const ok = L.bersagli(s, i), amici = ok.filter(x => L.sospetti(s, i).includes(x)), d = (s.frasi || {})[i]?.x;
+        nuove[i] = amici.includes(d) && Math.random() < 0.75 ? d : L.migliore(s, i, amici.length ? amici : ok);
+      });
+    } else return null;
+    if (!Object.keys(nuove).length) return null;
+    s.mosse = s.mosse || {}; s.mosse[s.k] = { ...m, ...nuove };
+    return s;
+  },
+  /* un umano accusa x: parte dei bot si convince */
+  accusa(s, i, x) {
+    if (s.fase !== 'giorno' || !L.vivi(s).includes(i) || !L.vivi(s).includes(x) || i === x || (s.accuse || {})[i]) return null;
+    (s.accuse = s.accuse || {})[i] = x; s.frasi = s.frasi || {};
+    L.vivi(s).filter(b => s.g[b].bot && L.sospetti(s, b).includes(x)).forEach(b => { if (Math.random() < 0.4) s.frasi[b] = { x, f: 9 }; });
+    if (s.g[x].bot) s.frasi[x] = { x: L.sospetti(s, x).includes(i) ? i : (s.frasi[x]?.x || i), f: 8 };
+    return s;
   },
   /* comandi del conduttore */
   comando(s, c) {
     if (c === 'giorno' && s.fase === 'alba') return L.fase(s, 'giorno');
     if (c === 'voto' && s.fase === 'giorno') { s.cand = null; return L.fase(s, 'voto'); }
-    if (c === 'notte' && s.fase === 'esito') { s.turno++; return L.fase(s, 'notte'); }
+    if (c === 'notte' && s.fase === 'esito') { s.turno++; s.frasi = s.accuse = null; return L.fase(s, 'notte'); }
     if (c === 'forza') return L.avanza(s, true);
     if (c === 'lobby' && s.fase !== 'lobby') {
-      s.r = s.morti = s.prec = s.ultimo = s.vince = s.cand = null; s.turno = 0;
+      s.storia = s.frasi = s.accuse = s.r = s.morti = s.prec = s.ultimo = s.vince = s.cand = null; s.turno = 0;
       return L.fase(s, 'lobby');
     }
     return null;
@@ -183,7 +245,7 @@ const mem = { get(k) { try { return localStorage.getItem('lupus.' + k) || ''; } 
 const caso = (n, a) => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => a[x % a.length]).join('');
 const LETTERE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let io = mem.get('id'); if (!io) { io = 'p' + caso(12, LETTERE); mem.set('id', io); }
-let db, stanza = '', S = null, sel = '', chiave = '', scarto = 0, timer = 0, conferma = '', detto = '', connesso = false, entrato = false;
+let db, stanza = '', S = null, sel = '', chiave = '', scarto = 0, timer = 0, botTimer = 0, conferma = '', detto = '', connesso = false, entrato = false;
 let voce = mem.get('voce') === '1';
 
 const RUOLI = {
@@ -204,12 +266,16 @@ const elenco = a => a.map(nome).join(', ');
 const ref = p => db.ref('stanze/' + stanza + (p ? '/' + p : ''));
 function errore(e) { console.error(e); const x = document.getElementById('err'); if (x) x.textContent = 'Non ha funzionato: controlla la connessione e riprova.'; }
 /* cambia lo stato in modo atomico: se due telefoni agiscono insieme, vale uno solo */
-const cambia = f => ref().transaction(s => { if (s === null) return null; const r = f(s); return r === null ? undefined : r; }).catch(errore);
+/* il database può restituire un elenco come oggetto con indici */
+const sana = s => { if (s && s.cand) s.cand = Object.values(s.cand); return s; };
+const cambia = f => ref().transaction(s => { if (s === null) return null; const r = f(sana(s)); return r === null ? undefined : r; }).catch(errore);
 
-async function crea(n) {
+async function crea(n, bot) {
   let c;
   do { c = caso(5, LETTERE); } while ((await db.ref('stanze/' + c).get()).exists());
-  await db.ref('stanze/' + c).set({ host: io, fase: 'lobby', turno: 0, k: 'lobby0', nata: Date.now(), cfg: { lupi: 1, massoni: 0, guardia: true, minuti: 3, svela: false, auto: true }, g: { [io]: { n, t: Date.now(), on: true } } });
+  const s = { host: io, fase: 'lobby', turno: 0, k: 'lobby0', nata: Date.now(), cfg: { lupi: 1, massoni: 0, guardia: true, minuti: 3, svela: false, auto: true }, g: { [io]: { n, t: Date.now(), on: true } } };
+  if (bot) { for (let i = 0; i < bot; i++) L.aggiungiBot(s); s.cfg.massoni = 2; s.cfg.svela = true; }
+  await db.ref('stanze/' + c).set(s);
   entra(c);
 }
 async function unisciti(c, n) {
@@ -228,7 +294,7 @@ function entra(c) {
   stanza = c; mem.set('stanza', c); entrato = false;
   history.replaceState(null, '', '#' + c);
   ref().on('value', x => {
-    const s = x.val();
+    const s = sana(x.val());
     if (!s || !s.g?.[io]?.n) { if (entrato || !s) esci(); return; }
     if (!entrato) { entrato = true; S = s; presenza(); }
     S = s; aggiorna();
@@ -238,7 +304,7 @@ function entra(c) {
 function presenza() { if (!stanza || !entrato || !connesso) return; const r = ref('g/' + io + '/on'); r.onDisconnect().set(false); r.set(true); }
 function esci(silenzio) {
   if (stanza) { ref().off(); ref('g/' + io + '/on').onDisconnect().cancel(); }
-  stanza = ''; S = null; entrato = false; mem.set('stanza', ''); clearTimeout(timer);
+  stanza = ''; S = null; entrato = false; mem.set('stanza', ''); clearTimeout(timer); clearTimeout(botTimer);
   history.replaceState(null, '', location.pathname + location.search);
   if (!silenzio) casa();
 }
@@ -252,7 +318,8 @@ function aggiorna() {
     if (S.fase !== 'lobby') { try { navigator.vibrate?.(120); } catch {} parla(); }
   }
   disegna();
-  clearTimeout(timer);
+  clearTimeout(timer); clearTimeout(botTimer);
+  if (conduco() && L.bot(structuredClone(S))) botTimer = setTimeout(() => cambia(s => L.bot(s)), S.fase === 'giorno' ? 900 : 1500);
   if (L.avanza(structuredClone(S))) timer = setTimeout(() => cambia(s => L.avanza(s)), conduco() ? 300 : 1800 + Math.random() * 1500);
 }
 function parla() {
@@ -290,6 +357,15 @@ function scelta(titolo, testo) {
     ${dis ? '<p><b>Non siete d’accordo: scegliete lo stesso nome.</b></p>' : ''}
     <button class="vai" data-ok ${!scelto || scelto === mia ? 'disabled' : ''}>${mia && scelto === mia ? 'Scelta inviata' : mia ? 'Cambia scelta' : 'Conferma'}</button>
     <p class="soft" style="margin-top:12px">Hanno scelto ${fatti} su ${v.length}.</p>`;
+}
+
+/* --- discussione con i bot --- */
+function voci() {
+  if (!L.gioca(S).some(i => S.g[i].bot)) return '';
+  const v = L.vivi(S), F = x => ({ 0: `Non mi fido di ${x}.`, 1: `Secondo me è ${x}.`, 2: `${x} non me la racconta giusta.`, 3: `Tengo d’occhio ${x}.`, 4: `Io voterei ${x}.`, 9: `Mi hai convinto: è ${x}!` });
+  const f = Object.entries(S.frasi || {}).filter(([i]) => v.includes(i)), mia = (S.accuse || {})[io];
+  return `<h2 style="margin-top:22px;font-size:32px">Cosa dicono i bot</h2><dl>${f.map(([i, y]) => `<div><dt>${nome(i)}</dt><dd>${y.f === 8 ? (S.r && y.x ? `Io? Ma se è ${nome(y.x)}!` : 'Io? Ma no!') : F(nome(y.x))[y.f]}</dd></div>`).join('') || '<div><dt>Ci stanno pensando…</dt></div>'}</dl>
+  ${!v.includes(io) ? '' : mia ? `<p>Hai accusato ${nome(mia)}.</p>` : `<p><b>Chi accusi?</b> Una volta al giorno: puoi convincere qualche bot.</p><ul class="nomi">${v.filter(i => i !== io).map(i => `<li><button type="button" data-acc="${i}">${nome(i)}</button></li>`).join('')}</ul>`}`;
 }
 
 /* --- guida: uguale per tutti, così aprirla non svela il proprio ruolo --- */
@@ -338,11 +414,12 @@ function casa(msg) {
   <label for="nome">Il tuo nome</label><input id="nome" maxlength="16" autocomplete="off" value="${esc(mem.get('nome'))}">
   <label for="cod">Codice della stanza</label><input id="cod" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 caratteri" value="${esc(c)}">
   <button class="vai" id="unisci">Entra nella stanza</button>
-  <button id="crea" style="margin-top:12px">Crea una stanza nuova</button>${APRI}<p id="err" role="alert" style="margin-top:12px">${esc(msg)}</p>`;
+  <button id="crea" style="margin-top:12px">Crea una stanza nuova</button><button id="solo" style="margin-top:12px">Prova da solo con i bot</button>${APRI}<p id="err" role="alert" style="margin-top:12px">${esc(msg)}</p>`;
   const err = document.getElementById('err'), leggi = () => { const n = document.getElementById('nome').value.trim(); if (!n) { err.textContent = 'Scrivi prima il tuo nome.'; return ''; } mem.set('nome', n); return n; };
   const prova = async (b, f) => { const n = leggi(); if (!n) return; b.disabled = true; err.textContent = 'Un attimo…'; try { const m = await f(n); if (m) err.textContent = m; } catch (e) { errore(e); } b.disabled = false; };
   document.getElementById('unisci').onclick = e => prova(e.target, n => { const k = document.getElementById('cod').value.trim().toUpperCase(); return /^[A-Z0-9]{5}$/.test(k) ? unisciti(k, n) : 'Il codice ha 5 caratteri.'; });
-  document.getElementById('crea').onclick = e => prova(e.target, crea);
+  document.getElementById('crea').onclick = e => prova(e.target, n => crea(n));
+  document.getElementById('solo').onclick = e => prova(e.target, n => crea(n, 7));
 }
 function lobby() {
   const p = L.ids(S), c = S.cfg, lupi = c.auto ? L.consiglio(p.length) : c.lupi, link = location.origin + location.pathname + '#' + stanza;
@@ -353,8 +430,8 @@ function lobby() {
   return `<p class="soft" style="margin:0">Codice della stanza</p><div class="codice">${stanza}</div><div id="qr" data-l="${esc(link)}"></div>
   <button data-copia="${esc(link)}">Copia il link d’invito</button>
   <h2 style="margin-top:26px">${p.length === 1 ? 'Un giocatore' : p.length + ' giocatori'}</h2>
-  <ul class="nomi">${p.map(i => `<li class="n ${S.g[i].on ? '' : 'off'}">${nome(i)}${conduco() && i !== io ? `<button class="x" data-via="${i}" aria-label="Togli ${nome(i)}">✕</button>` : ''}</li>`).join('')}</ul>
-  ${conduco() ? `<div class="riga"><span>Lupi</span>${passo('lupi', lupi, Math.max(1, lupi - 1), Math.min(6, lupi + 1))}</div>
+  <ul class="nomi">${p.map(i => `<li class="n ${S.g[i].on ? '' : 'off'}"><span>${nome(i)}${S.g[i].bot ? ' <small>bot</small>' : ''}</span>${conduco() && i !== io ? `<button class="x" data-via="${i}" aria-label="Togli ${nome(i)}">✕</button>` : ''}</li>`).join('')}</ul>
+  ${conduco() ? `<button data-bot ${p.filter(i => S.g[i].bot).length >= L.NOMIBOT.length ? 'disabled' : ''} style="margin-bottom:14px">Aggiungi un bot</button><div class="riga"><span>Lupi</span>${passo('lupi', lupi, Math.max(1, lupi - 1), Math.min(6, lupi + 1))}</div>
   <div class="riga"><span>Massoni</span>${passo('massoni', c.massoni, c.massoni <= 2 ? 0 : c.massoni - 1, c.massoni === 0 ? 2 : Math.min(4, c.massoni + 1))}</div>
   <div class="riga"><span>Guardia del corpo</span>${sino('guardia', c.guardia)}</div>
   <div class="riga"><span>Minuti di discussione</span>${passo('minuti', c.minuti, Math.max(1, c.minuti - 1), Math.min(10, c.minuti + 1))}</div>
@@ -372,7 +449,7 @@ function disegna() {
   else if (f === 'ruoli') { const p = Object.keys(S.pronti || {}).length, ok = (S.pronti || {})[io]; h = `<h2>La tua carta</h2><p>Guardala senza farti vedere.</p>${carta()}<button class="vai" data-pronto ${ok ? 'disabled' : ''}>${ok ? 'Aspettiamo gli altri' : 'Ho visto la carta'}</button><p class="soft" style="margin-top:12px">Pronti ${p} su ${v.length}.</p>`; }
   else if (f === 'notte') h = scelta('Notte ' + S.turno, { lupo: 'Chi sbranate? Scegliete tutti lo stesso nome.', guardia: 'Chi proteggi stanotte?', villico: 'Chi ti sembra un lupo? Non ha effetto: serve a confondere.', massone: 'Chi ti sembra un lupo? Non ha effetto: serve a confondere.' }[S.r[io]]);
   else if (f === 'alba') h = (u.morto ? `<h2>I lupi hanno sbranato ${nome(u.morto)}</h2><p>Il villaggio si sveglia con una persona in meno.${ruoloDi(u.morto)}</p>` : `<h2>Tutti vivi</h2><p>${u.salvo ? 'I lupi hanno attaccato, ma la guardia ha salvato la vittima.' : 'I lupi non hanno colpito.'}</p>`) + comando('giorno', 'Inizia la discussione');
-  else if (f === 'giorno') h = `<h2>Il villaggio discute</h2><div class="orologio" id="ora" role="timer"></div><p>Parlate, accusate, difendetevi. Restate in ${v.length}.</p>${comando('voto', 'Passa al voto')}`;
+  else if (f === 'giorno') h = `<h2>Il villaggio discute</h2><div class="orologio" id="ora" role="timer"></div><p>Parlate, accusate, difendetevi. Restate in ${v.length}.</p>${voci()}${comando('voto', 'Passa al voto')}`;
   else if (f === 'voto') h = scelta(S.cand ? 'Ballottaggio' : 'Chi condannate?', S.cand ? `Parità tra ${elenco(S.cand)}. Se è ancora pari, non muore nessuno.` : 'Il più votato viene condannato. Il voto si svela alla fine.');
   else if (f === 'esito') h = (u.morto ? `<h2>Il villaggio condanna ${nome(u.morto)}</h2><p>La decisione è presa.${ruoloDi(u.morto)}</p>` : '<h2>Nessuna condanna</h2><p>Il villaggio non si è messo d’accordo.</p>') + voti(u.voti) + comando('notte', 'Cala la notte');
   else if (f === 'fine') h = `<h1>${S.vince === 'lupi' ? 'Vincono i lupi' : 'Vince il villaggio'}</h1><p>${u.morto ? { notte: `I lupi hanno sbranato ${nome(u.morto)}.`, voto: `Il villaggio ha condannato ${nome(u.morto)}.`, abbandono: `${nome(u.morto)} ha lasciato il gioco.` }[u.tipo] || '' : ''}</p>
@@ -410,13 +487,15 @@ app.addEventListener('click', e => {
   else if (d.p) cambia(s => { if (s.fase !== 'lobby') return null; const x = +d.v; s.cfg[d.p] = d.p === 'guardia' || d.p === 'svela' ? !!x : x; if (d.p === 'lupi') s.cfg.auto = false; return s; });
   else if ('inizia' in d) cambia(s => { if (s.cfg.auto) s.cfg.lupi = L.consiglio(L.ids(s).length); return L.inizia(s); });
   else if (d.via) cambia(s => s.fase === 'lobby' ? L.fuori(s, d.via) : null);
+  else if ('bot' in d) cambia(s => L.aggiungiBot(s));
+  else if (d.acc) cambia(s => L.accusa(s, io, d.acc));
   else if (d.copia) navigator.clipboard.writeText(d.copia).then(() => b.textContent = 'Link copiato').catch(() => b.textContent = d.copia);
   else if ('host' in d) cambia(s => { if (s.g[s.host]?.on) return null; s.host = io; return s; });
   else if ('voce' in d) { voce = !voce; mem.set('voce', voce ? '1' : ''); detto = ''; if (voce && window.speechSynthesis) { const x = new SpeechSynthesisUtterance('Voce attivata.'); x.lang = 'it-IT'; speechSynthesis.speak(x); } disegna(); }
   else if (d.due) {
     if (conferma !== d.due) { conferma = d.due; disegna(); return; }
     conferma = ''; const k = S.k;
-    if (d.due === 'esci') { const r = ref('g/' + io), lob = S.fase === 'lobby', altri = L.ids(S).filter(i => i !== io && S.g[i].on);
+    if (d.due === 'esci') { const r = ref('g/' + io), lob = S.fase === 'lobby', altri = L.ids(S).filter(i => i !== io && S.g[i].on && !S.g[i].bot);
       if (conduco() && altri[0]) ref('host').set(altri[0]);
       esci(); (lob ? r.remove() : r.child('on').set(false)).catch(errore); return; }
     cambia(s => s.k !== k ? null : d.due === 'forza' || d.due === 'lobby' ? L.comando(s, d.due) : L.fuori(s, d.due)); disegna();
