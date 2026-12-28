@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lupus in Fabula</title>
+<meta name="description" content="Gioco di società: ognuno dal suo telefono, senza narratore.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b1430">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--cielo:#1b1430;--cielo2:#4a2a5e;--terra:#0f0b1c;--colle:#2a1c42;--carta:#2a2044;--ink:#f6ecd8;--soft:#c9bcd6;--rosso:#e8452f;--su:#fff;--astro:#f6ecd8}
+body.alba{--cielo:#7a2f4b;--cielo2:#f08a5d;--terra:#2b1020;--colle:#5b2340;--carta:#451a33;--soft:#f0c9bd;--astro:#ffd9a0}
+body.giorno{color-scheme:light;--cielo:#8fd0e8;--cielo2:#fdf0cf;--terra:#fdf0cf;--colle:#7fae6a;--carta:#fffaf0;--ink:#2a1a22;--soft:#6a5560;--rosso:#c9301c;--astro:#ffcf4a;--sagoma:#4a2f3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--terra);color:var(--ink);font:500 18px/1.45 "Alegreya Sans",system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;transition:background .8s}
+#scena{display:block;width:100%;height:clamp(170px,30vh,270px);background:linear-gradient(var(--cielo),var(--cielo2));transition:background .8s}
+#scena .colle{fill:var(--colle)}#scena .terra{fill:var(--terra)}#scena .astro{fill:var(--astro)}#scena .sagoma{fill:var(--sagoma,var(--terra))}
+main{max-width:560px;margin:auto;padding:4px max(18px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
+h1,h2{font-family:"Grenze Gotisch","Alegreya Sans",serif;font-weight:700;line-height:1.02;margin:0 0 10px;text-wrap:balance}
+h1{font-size:52px}h2{font-size:40px}p{margin:0 0 14px}.soft{color:var(--soft)}
+button,input{font:inherit;color:inherit;min-height:52px;border-radius:14px;border:2px solid transparent;width:100%}
+button{cursor:pointer;background:var(--carta);padding:10px 16px;font-weight:700;touch-action:manipulation}
+button.vai{background:var(--rosso);color:var(--su);font-size:20px;margin-top:14px}
+button.link{background:none;color:var(--soft);font-weight:500;text-decoration:underline;margin-top:8px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input{background:var(--carta);padding:10px 16px;margin:4px 0 14px;border-color:var(--soft)}
+label{font-weight:700}
+.nomi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;margin:14px 0;padding:0}
+.nomi button,.nomi li.n{min-height:56px;border-radius:14px;background:var(--carta);padding:8px 12px;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-weight:700}
+.nomi button[aria-pressed=true]{border-color:var(--rosso);background:var(--rosso);color:var(--su)}
+.nomi small{font-weight:500;opacity:.85}
+.nomi .off{opacity:.5}
+.x{width:44px;min-height:44px;padding:0;background:none;flex:none}
+.codice{font:700 64px/1 "Grenze Gotisch",serif;letter-spacing:.08em}
+#qr{background:#fff;padding:12px;border-radius:14px;width:max-content;margin:14px 0}#qr img,#qr canvas{display:block}
+.riga{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.passo{display:flex;align-items:center;gap:6px;flex:none}.passo button{width:48px;min-height:48px;padding:0}.passo b{min-width:34px;text-align:center;font-size:22px}
+.carta{background:var(--carta);border-radius:18px;padding:18px;margin:14px 0;user-select:none;-webkit-user-select:none;touch-action:none;text-align:center;cursor:pointer;min-height:170px;display:grid;place-content:center;width:100%;font-weight:500}
+.carta .retro{display:block}.carta .fronte{display:none}
+.mostra .carta .retro{display:none}.mostra .carta .fronte{display:block}
+.carta strong{font:700 40px/1.05 "Grenze Gotisch",serif;display:block;margin:4px 0}
+.carta svg{width:64px;height:64px;fill:var(--ink)}
+.orologio{font:700 84px/1 "Grenze Gotisch",serif;margin:8px 0;font-variant-numeric:tabular-nums}
+.avviso{background:var(--rosso);color:var(--su);padding:10px 18px;text-align:center;font-weight:700}
+#err{min-height:1.4em;color:var(--ink);font-weight:700}
+dl{margin:14px 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--colle)}dt{font-weight:700;overflow-wrap:anywhere}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+details{margin-top:26px;color:var(--soft)}summary{cursor:pointer;min-height:44px;padding:8px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="rete" class="avviso" role="status" hidden>Connessione persa, sto riprovando…</div>
+<svg id="scena" viewBox="0 0 600 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle class="astro" cx="440" cy="78" r="46"/>
+<path class="colle" d="M0 190Q110 120 230 172T450 150T600 176V260H0Z"/>
+<path class="sagoma" d="M66 214v-34l22-20 22 20v34zM118 212v-26l17-15 17 15v26zM164 212v-52l12-30 12 30v52z"/>
+<path class="sagoma" d="M396 208c4-22 8-34 20-44l-4-22 10 8 8-22 8 18c10 4 22 0 34-10l2 5-14 16c-8 9-14 14-16 24l4 27z"/>
+<path class="terra" d="M0 222Q150 188 300 212T600 206V260H0Z"/>
+</svg>
+<main id="app" aria-live="polite"><h1>Lupus in Fabula</h1><p>Carico il gioco…</p></main>
+
+<script>
+/* ===== LOGICA (pura: nessun accesso a pagina o rete) ===== */
+const L = {
+  ids: s => Object.keys(s.g || {}).filter(i => s.g[i].n).sort((a, b) => (s.g[a].t || 0) - (s.g[b].t || 0) || (a < b ? -1 : 1)),
+  gioca: s => L.ids(s).filter(i => s.r && s.r[i]),
+  vivi: s => L.gioca(s).filter(i => !(s.morti || {})[i]),
+  mosse: s => (s.mosse || {})[s.k] || {},
+  consiglio: n => n <= 6 ? 1 : n <= 11 ? 2 : 3,
+  problema(c, n) {
+    if (n < 4) return 'Servono almeno 4 giocatori.';
+    if (c.lupi * 2 >= n) return 'Troppi lupi: devono essere meno della metà.';
+    if (c.lupi + c.massoni + (c.guardia ? 1 : 0) > n) return 'Ci sono più ruoli speciali che giocatori.';
+    return '';
+  },
+  mescola(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  fase(s, f, extra) { s.fase = f; s.k = f + s.turno + (extra || ''); s.mosse = null; s.pronti = null; return s; },
+  inizia(s) {
+    const p = L.mescola(L.ids(s)), c = s.cfg;
+    if (s.fase !== 'lobby' || L.problema(c, p.length)) return null;
+    const mazzo = [...Array(c.lupi).fill('lupo'), ...Array(c.massoni).fill('massone'), ...(c.guardia ? ['guardia'] : [])];
+    s.r = {}; p.forEach((i, x) => s.r[i] = mazzo[x] || 'villico');
+    s.morti = null; s.prec = null; s.ultimo = null; s.vince = null; s.cand = null; s.turno = 1;
+    return L.fase(s, 'ruoli');
+  },
+  vincitore(s) {
+    const v = L.vivi(s), l = v.filter(i => s.r[i] === 'lupo').length;
+    return l === 0 ? 'umani' : l >= v.length - l ? 'lupi' : '';
+  },
+  uccidi(s, i, come) { s.morti = s.morti || {}; s.morti[i] = come; },
+  dopo(s, f) { const w = L.vincitore(s); if (w) { s.vince = w; return L.fase(s, 'fine'); } return L.fase(s, f); },
+  /* bersagli ammessi per il giocatore i */
+  bersagli(s, i) {
+    const v = L.vivi(s);
+    if (!v.includes(i)) return [];
+    if (s.fase === 'voto') return (s.cand || v).filter(x => x !== i && v.includes(x));
+    if (s.fase !== 'notte') return [];
+    if (s.r[i] === 'lupo') return v.filter(x => s.r[x] !== 'lupo');
+    if (s.r[i] === 'guardia') return v.filter(x => x !== s.prec);
+    return v.filter(x => x !== i);
+  },
+  conta(s, chi) {
+    const m = L.mosse(s), c = {};
+    chi.forEach(i => { if (m[i] && L.bersagli(s, i).includes(m[i])) c[m[i]] = (c[m[i]] || 0) + 1; });
+    const max = Math.max(0, ...Object.values(c));
+    return { c, primi: Object.keys(c).filter(i => c[i] === max) };
+  },
+  /* passa alla fase dopo se tutti hanno agito (o se forzato); altrimenti null */
+  avanza(s, forza) {
+    const v = L.vivi(s), m = L.mosse(s);
+    if (s.fase === 'ruoli') return forza || v.every(i => (s.pronti || {})[i]) ? L.fase(s, 'notte') : null;
+    if (s.fase !== 'notte' && s.fase !== 'voto') return null;
+    const fatto = i => m[i] && L.bersagli(s, i).includes(m[i]);
+    if (!forza && !v.every(fatto)) return null;
+    if (s.fase === 'notte') {
+      const { primi } = L.conta(s, v.filter(i => s.r[i] === 'lupo'));
+      if (!forza && primi.length !== 1) return null;
+      if (!forza && new Set(v.filter(i => s.r[i] === 'lupo').map(i => m[i])).size > 1) return null;
+      const preda = L.mescola(primi)[0] || '', g = v.find(i => s.r[i] === 'guardia'), prot = g && fatto(g) ? m[g] : '';
+      s.prec = prot || null;
+      const salvo = !!preda && preda === prot;
+      if (preda && !salvo) L.uccidi(s, preda, 'notte');
+      s.ultimo = { tipo: 'notte', morto: salvo ? '' : preda, salvo };
+      return L.dopo(s, 'alba');
+    }
+    const { primi } = L.conta(s, v), voti = {};
+    v.forEach(i => { if (fatto(i)) voti[i] = m[i]; });
+    if (primi.length > 1 && !s.cand) {
+      s.cand = primi; s.ultimo = { tipo: 'pari', voti };
+      return L.fase(s, 'voto', 'b');
+    }
+    const morto = primi.length === 1 ? primi[0] : '';
+    if (morto) L.uccidi(s, morto, 'rogo');
+    s.cand = null; s.ultimo = { tipo: 'voto', morto, voti };
+    return L.dopo(s, 'esito');
+  },
+  /* comandi del conduttore */
+  comando(s, c) {
+    if (c === 'giorno' && s.fase === 'alba') return L.fase(s, 'giorno');
+    if (c === 'voto' && s.fase === 'giorno') { s.cand = null; return L.fase(s, 'voto'); }
+    if (c === 'notte' && s.fase === 'esito') { s.turno++; return L.fase(s, 'notte'); }
+    if (c === 'forza') return L.avanza(s, true);
+    if (c === 'lobby' && s.fase !== 'lobby') {
+      s.r = s.morti = s.prec = s.ultimo = s.vince = s.cand = null; s.turno = 0;
+      return L.fase(s, 'lobby');
+    }
+    return null;
+  },
+  fuori(s, i) {
+    if (s.fase === 'lobby') { delete s.g[i]; return s; }
+    if (s.fase === 'fine' || !L.vivi(s).includes(i)) return null;
+    L.uccidi(s, i, 'abbandono');
+    if (s.cand) { s.cand = s.cand.filter(x => x !== i); if (s.cand.length < 2) s.cand = null; }
+    const w = L.vincitore(s);
+    if (w) { s.vince = w; s.ultimo = { tipo: 'abbandono', morto: i }; return L.fase(s, 'fine'); }
+    return s;
+  }
+};
+if (typeof module !== 'undefined') module.exports = L;
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* ===== PAGINA ===== */
+{
+const DATABASE = 'https://lupus-in-fabula-b9c17-default-rtdb.europe-west1.firebasedatabase.app';
+const app = document.getElementById('app'), rete = document.getElementById('rete');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mem = { get(k) { try { return localStorage.getItem('lupus.' + k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem('lupus.' + k, v); } catch {} } };
+const caso = (n, a) => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => a[x % a.length]).join('');
+const LETTERE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let io = mem.get('id'); if (!io) { io = 'p' + caso(12, LETTERE); mem.set('id', io); }
+let db, stanza = '', S = null, sel = '', chiave = '', scarto = 0, timer = 0, conferma = '', detto = '', connesso = false, entrato = false;
+let voce = mem.get('voce') === '1';
+
+const RUOLI = {
+  villico: ['Villico', 'Non hai poteri. Ascolta, ragiona e vota per scovare i lupi.', 'M32 6 6 28h7v28h15V40h8v16h15V28h7z'],
+  lupo: ['Lupo mannaro', 'Ogni notte scegli una vittima insieme al branco. Di giorno fingiti innocente.', 'M8 6l14 12h20L56 6l-2 28-12 14-10 10-10-10L10 34zM20 28l8 6 1-5zM44 28l-8 6-1-5z'],
+  guardia: ['Guardia del corpo', 'Ogni notte proteggi una persona dai lupi, anche te. Mai la stessa due notti di fila.', 'M32 4 8 12v20c0 14 10 23 24 28 14-5 24-14 24-28V12z'],
+  massone: ['Massone', 'Sai chi sono gli altri massoni: di loro ti puoi fidare.', 'M32 4 10 58h8l5-13h18l5 13h8zM32 20l6 17H26z']
+};
+const nome = i => esc(S.g?.[i]?.n || '?');
+const conduco = () => S.host === io;
+const elenco = a => a.map(nome).join(', ');
+
+/* --- rete --- */
+const ref = p => db.ref('stanze/' + stanza + (p ? '/' + p : ''));
+function errore(e) { console.error(e); const x = document.getElementById('err'); if (x) x.textContent = 'Non ha funzionato: controlla la connessione e riprova.'; }
+/* cambia lo stato in modo atomico: se due telefoni agiscono insieme, vale uno solo */
+const cambia = f => ref().transaction(s => { if (s === null) return null; const r = f(s); return r === null ? undefined : r; }).catch(errore);
+
+async function crea(n) {
+  let c;
+  do { c = caso(5, LETTERE); } while ((await db.ref('stanze/' + c).get()).exists());
+  await db.ref('stanze/' + c).set({ host: io, fase: 'lobby', turno: 0, k: 'lobby0', nata: Date.now(), cfg: { lupi: 1, massoni: 0, guardia: true, minuti: 3, svela: false, auto: true }, g: { [io]: { n, t: Date.now(), on: true } } });
+  entra(c);
+}
+async function unisciti(c, n) {
+  const s = (await db.ref('stanze/' + c).get()).val();
+  if (!s || !s.fase) return 'Nessuna stanza con questo codice.';
+  if (s.g?.[io]?.n) { entra(c); return ''; }
+  const uguale = L.ids(s).find(i => s.g[i].n.toLowerCase() === n.toLowerCase());
+  if (uguale && s.g[uguale].on) return 'Questo nome è già preso: scegline un altro.';
+  if (uguale) { io = uguale; mem.set('id', io); entra(c); return ''; }   /* rientro da un altro browser */
+  if (s.fase !== 'lobby') return 'La partita è già iniziata: aspetta la prossima.';
+  await db.ref('stanze/' + c + '/g/' + io).set({ n, t: Date.now(), on: true });
+  entra(c); return '';
+}
+function entra(c) {
+  if (stanza) esci(true);
+  stanza = c; mem.set('stanza', c); entrato = false;
+  history.replaceState(null, '', '#' + c);
+  ref().on('value', x => {
+    const s = x.val();
+    if (!s || !s.g?.[io]?.n) { if (entrato || !s) esci(); return; }
+    if (!entrato) { entrato = true; S = s; presenza(); }
+    S = s; aggiorna();
+  }, e => { errore(e); esci(); });
+  sveglio();
+}
+function presenza() { if (!stanza || !entrato || !connesso) return; const r = ref('g/' + io + '/on'); r.onDisconnect().set(false); r.set(true); }
+function esci(silenzio) {
+  if (stanza) { ref().off(); ref('g/' + io + '/on').onDisconnect().cancel(); }
+  stanza = ''; S = null; entrato = false; mem.set('stanza', ''); clearTimeout(timer);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!silenzio) casa();
+}
+async function sveglio() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stanza) sveglio(); });
+
+/* --- ciclo --- */
+function aggiorna() {
+  if (S.k !== chiave) {
+    chiave = S.k; sel = ''; conferma = ''; document.body.classList.remove('mostra'); scrollTo(0, 0);
+    if (S.fase !== 'lobby') { try { navigator.vibrate?.(120); } catch {} parla(); }
+  }
+  disegna();
+  clearTimeout(timer);
+  if (L.avanza(structuredClone(S))) timer = setTimeout(() => cambia(s => L.avanza(s)), conduco() ? 300 : 1800 + Math.random() * 1500);
+}
+function parla() {
+  if (!voce || !window.speechSynthesis || detto === stanza + S.k) return;
+  detto = stanza + S.k;
+  const u = S.ultimo || {}, n = i => S.g[i]?.n || '';
+  const t = { ruoli: 'Guardate la vostra carta, in segreto.', notte: 'Cala la notte sul villaggio. Tutti in silenzio, scegliete un nome.',
+    alba: u.morto ? `Sorge il sole. Stanotte i lupi hanno sbranato ${n(u.morto)}.` : 'Sorge il sole. Stanotte non è morto nessuno.',
+    giorno: 'Il villaggio discute. Chi è il lupo?', voto: S.cand ? 'Parità! Si va al ballottaggio.' : 'È il momento di votare.',
+    esito: u.morto ? `Il villaggio ha condannato ${n(u.morto)}.` : 'Nessuno viene condannato.',
+    fine: S.vince === 'lupi' ? 'La partita è finita. Hanno vinto i lupi!' : 'La partita è finita. Ha vinto il villaggio!' }[S.fase];
+  if (!t) return;
+  const x = new SpeechSynthesisUtterance(t); x.lang = 'it-IT'; speechSynthesis.cancel(); speechSynthesis.speak(x);
+}
+
+/* --- pezzi --- */
+function carta() {
+  const r = S.r?.[io]; if (!r) return '';
+  const [t, d, p] = RUOLI[r], soci = L.gioca(S).filter(i => i !== io && S.r[i] === r);
+  const extra = r === 'lupo' || r === 'massone' ? `<p><b>${soci.length ? 'Con te: ' + elenco(soci) : r === 'lupo' ? 'Sei l’unico lupo.' : ''}</b></p>` : '';
+  return `<button class="carta" id="carta" type="button"><span class="retro">Tieni premuto per vedere il tuo ruolo.<br>Copri lo schermo!</span><span class="fronte"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="${p}"/></svg><strong>${t}</strong>${d}${extra}</span></button>`;
+}
+const comando = (c, t) => conduco() ? `<button class="vai" data-c="${c}">${t}</button>` : `<p class="soft">Aspettiamo che ${nome(S.host)} vada avanti.</p>`;
+const ruoloDi = i => S.cfg.svela ? ` Era: ${RUOLI[S.r[i]][0].toLowerCase()}.` : '';
+const voti = v => v ? `<dl>${Object.entries(v).map(([a, b]) => `<div><dt>${nome(a)}</dt><dd>ha votato ${nome(b)}</dd></div>`).join('')}</dl>` : '';
+function scelta(titolo, testo) {
+  const m = L.mosse(S), mia = m[io], b = L.bersagli(S, io), v = L.vivi(S), fatti = v.filter(i => m[i]).length;
+  const lupo = S.fase === 'notte' && S.r[io] === 'lupo', soci = lupo ? v.filter(i => i !== io && S.r[i] === 'lupo') : [];
+  if (!v.includes(io)) return `<h2>${titolo}</h2><p>Sei un fantasma: guarda e non dire nulla.</p><p class="soft">Hanno scelto ${fatti} su ${v.length}.</p>`;
+  const scelto = sel || mia || '';
+  const dis = lupo && soci.some(i => m[i]) && mia && soci.some(i => m[i] && m[i] !== mia);
+  return `<h2>${titolo}</h2><p>${testo}</p><ul class="nomi">${b.map(i => {
+    const di = soci.filter(x => m[x] === i);
+    return `<li><button type="button" data-s="${i}" aria-pressed="${scelto === i}">${nome(i)}${i === io ? ' (tu)' : ''}${di.length ? `<small>${elenco(di)}</small>` : ''}</button></li>`; }).join('')}</ul>
+    ${dis ? '<p><b>Non siete d’accordo: scegliete lo stesso nome.</b></p>' : ''}
+    <button class="vai" data-ok ${!scelto || scelto === mia ? 'disabled' : ''}>${mia && scelto === mia ? 'Scelta inviata' : mia ? 'Cambia scelta' : 'Conferma'}</button>
+    <p class="soft" style="margin-top:12px">Hanno scelto ${fatti} su ${v.length}.</p>`;
+}
+
+/* --- schermate --- */
+function casa(msg) {
+  document.body.className = ''; chiave = '';
+  const c = /^#[A-Za-z0-9]{5}$/.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+  app.innerHTML = `<h1>Lupus in Fabula</h1><p>Ognuno dal suo telefono, senza narratore.</p>
+  <label for="nome">Il tuo nome</label><input id="nome" maxlength="16" autocomplete="off" value="${esc(mem.get('nome'))}">
+  <label for="cod">Codice della stanza</label><input id="cod" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 caratteri" value="${esc(c)}">
+  <button class="vai" id="unisci">Entra nella stanza</button>
+  <button id="crea" style="margin-top:12px">Crea una stanza nuova</button><p id="err" role="alert" style="margin-top:12px">${esc(msg)}</p>`;
+  const err = document.getElementById('err'), leggi = () => { const n = document.getElementById('nome').value.trim(); if (!n) { err.textContent = 'Scrivi prima il tuo nome.'; return ''; } mem.set('nome', n); return n; };
+  const prova = async (b, f) => { const n = leggi(); if (!n) return; b.disabled = true; err.textContent = 'Un attimo…'; try { const m = await f(n); if (m) err.textContent = m; } catch (e) { errore(e); } b.disabled = false; };
+  document.getElementById('unisci').onclick = e => prova(e.target, n => { const k = document.getElementById('cod').value.trim().toUpperCase(); return /^[A-Z0-9]{5}$/.test(k) ? unisciti(k, n) : 'Il codice ha 5 caratteri.'; });
+  document.getElementById('crea').onclick = e => prova(e.target, crea);
+}
+function lobby() {
+  const p = L.ids(S), c = S.cfg, lupi = c.auto ? L.consiglio(p.length) : c.lupi, link = location.origin + location.pathname + '#' + stanza;
+  const err = L.problema({ ...c, lupi }, p.length);
+  const passo = (k, v, giu, su) => `<span class="passo"><button data-p="${k}" data-v="${giu}" ${giu === v ? 'disabled' : ''} aria-label="Meno">−</button><b>${v}</b><button data-p="${k}" data-v="${su}" ${su === v ? 'disabled' : ''} aria-label="Più">+</button></span>`;
+  const sino = (k, v) => `<span class="passo"><button data-p="${k}" data-v="${v ? 0 : 1}" style="width:72px" aria-pressed="${!!v}">${v ? 'Sì' : 'No'}</button></span>`;
+  const vil = p.length - lupi - c.massoni - (c.guardia ? 1 : 0);
+  return `<p class="soft" style="margin:0">Codice della stanza</p><div class="codice">${stanza}</div><div id="qr" data-l="${esc(link)}"></div>
+  <button data-copia="${esc(link)}">Copia il link d’invito</button>
+  <h2 style="margin-top:26px">${p.length === 1 ? 'Un giocatore' : p.length + ' giocatori'}</h2>
+  <ul class="nomi">${p.map(i => `<li class="n ${S.g[i].on ? '' : 'off'}">${nome(i)}${conduco() && i !== io ? `<button class="x" data-via="${i}" aria-label="Togli ${nome(i)}">✕</button>` : ''}</li>`).join('')}</ul>
+  ${conduco() ? `<div class="riga"><span>Lupi</span>${passo('lupi', lupi, Math.max(1, lupi - 1), Math.min(6, lupi + 1))}</div>
+  <div class="riga"><span>Massoni</span>${passo('massoni', c.massoni, c.massoni <= 2 ? 0 : c.massoni - 1, c.massoni === 0 ? 2 : Math.min(4, c.massoni + 1))}</div>
+  <div class="riga"><span>Guardia del corpo</span>${sino('guardia', c.guardia)}</div>
+  <div class="riga"><span>Minuti di discussione</span>${passo('minuti', c.minuti, Math.max(1, c.minuti - 1), Math.min(10, c.minuti + 1))}</div>
+  <div class="riga"><span>Svela il ruolo di chi muore</span>${sino('svela', c.svela)}</div>
+  <p class="soft">${err || `In gioco: ${lupi} ${lupi > 1 ? 'lupi' : 'lupo'}, ${c.massoni ? c.massoni + ' massoni, ' : ''}${c.guardia ? '1 guardia, ' : ''}${vil} ${vil === 1 ? 'villico' : 'villici'}.`}</p>
+  <button class="vai" data-inizia ${err ? 'disabled' : ''}>Distribuisci i ruoli</button>` : `<p class="soft">Quando ci siete tutti, ${nome(S.host)} fa partire la partita.</p>`}`;
+}
+function disegna() {
+  const f = S.fase, u = S.ultimo || {}, b = document.body.classList;
+  b.toggle('alba', f === 'alba' || (f === 'fine' && S.vince === 'umani')); b.toggle('giorno', ['giorno', 'voto', 'esito'].includes(f));
+  const dentro = f === 'lobby' || S.r?.[io], v = L.vivi(S), morto = (S.morti || {})[io];
+  let h = '';
+  if (!dentro) h = '<h2>Partita in corso</h2><p>Entri nella prossima.</p>';
+  else if (f === 'lobby') h = lobby();
+  else if (f === 'ruoli') { const p = Object.keys(S.pronti || {}).length, ok = (S.pronti || {})[io]; h = `<h2>La tua carta</h2><p>Guardala senza farti vedere.</p>${carta()}<button class="vai" data-pronto ${ok ? 'disabled' : ''}>${ok ? 'Aspettiamo gli altri' : 'Ho visto, sono pronto'}</button><p class="soft" style="margin-top:12px">Pronti ${p} su ${v.length}.</p>`; }
+  else if (f === 'notte') h = scelta('Notte ' + S.turno, { lupo: 'Chi sbranate? Scegliete tutti lo stesso nome.', guardia: 'Chi proteggi stanotte?', villico: 'Chi ti sembra un lupo? Non ha effetto: serve a confondere.', massone: 'Chi ti sembra un lupo? Non ha effetto: serve a confondere.' }[S.r[io]]);
+  else if (f === 'alba') h = (u.morto ? `<h2>${nome(u.morto)} non si è svegliato</h2><p>I lupi hanno colpito nella notte.${ruoloDi(u.morto)}</p>` : `<h2>Tutti vivi</h2><p>${u.salvo ? 'I lupi hanno attaccato, ma la guardia ha salvato la vittima.' : 'I lupi non hanno colpito.'}</p>`) + comando('giorno', 'Inizia la discussione');
+  else if (f === 'giorno') h = `<h2>Il villaggio discute</h2><div class="orologio" id="ora" role="timer"></div><p>Parlate, accusate, difendetevi. Restate in ${v.length}.</p>${comando('voto', 'Passa al voto')}`;
+  else if (f === 'voto') h = scelta(S.cand ? 'Ballottaggio' : 'Chi condannate?', S.cand ? `Parità tra ${elenco(S.cand)}. Se è ancora pari, non muore nessuno.` : 'Il più votato viene condannato. Il voto si svela alla fine.');
+  else if (f === 'esito') h = (u.morto ? `<h2>${nome(u.morto)} è condannato</h2><p>Il villaggio ha deciso.${ruoloDi(u.morto)}</p>` : '<h2>Nessuna condanna</h2><p>Il villaggio non si è messo d’accordo.</p>') + voti(u.voti) + comando('notte', 'Cala la notte');
+  else if (f === 'fine') h = `<h1>${S.vince === 'lupi' ? 'Vincono i lupi' : 'Vince il villaggio'}</h1><p>${u.morto ? { notte: `${nome(u.morto)} è l’ultima vittima della notte.`, voto: `${nome(u.morto)} è stato condannato.`, abbandono: `${nome(u.morto)} ha lasciato il gioco.` }[u.tipo] || '' : ''}</p>
+    <dl>${L.gioca(S).map(i => `<div><dt>${nome(i)}</dt><dd>${RUOLI[S.r[i]][0]}${(S.morti || {})[i] ? ', morto' : ', vivo'}</dd></div>`).join('')}</dl>${comando('lobby', 'Gioca ancora')}`;
+  if (dentro && !['lobby', 'ruoli', 'fine'].includes(f)) h = (morto && !['notte', 'voto'].includes(f) ? '<p class="soft" style="margin:0">Sei un fantasma: niente indizi!</p>' : '') + h + carta();
+  if (S.host !== io && !S.g[S.host]?.on) h += `<button data-host style="margin-top:14px">${nome(S.host) === '?' ? 'Il conduttore' : nome(S.host)} è scollegato: conduci tu</button>`;
+  const assenti = v.filter(i => i !== io && f !== 'fine');
+  h += `<details ${conferma || document.querySelector('details')?.open ? 'open' : ''}><summary>Opzioni</summary>
+    <div class="riga"><span>Voce narrante su questo telefono</span><span class="passo"><button data-voce style="width:72px">${voce ? 'Sì' : 'No'}</button></span></div>
+    ${conduco() && ['ruoli', 'notte', 'voto'].includes(f) ? `<button data-due="forza">${conferma === 'forza' ? 'Tocca ancora per confermare' : 'Vai avanti senza aspettare tutti'}</button>` : ''}
+    ${conduco() && f !== 'lobby' && assenti.length ? `<p style="margin:14px 0 0">Qualcuno se n’è andato? Toglilo dal gioco:</p><ul class="nomi">${assenti.map(i => `<li><button data-due="${i}">${conferma === i ? 'Confermi?' : nome(i)}${S.g[i].on ? '' : '<small>scollegato</small>'}</button></li>`).join('')}</ul>` : ''}
+    ${conduco() && !['lobby', 'fine'].includes(f) ? `<button data-due="lobby">${conferma === 'lobby' ? 'Tocca ancora per confermare' : 'Interrompi la partita'}</button>` : ''}
+    <button class="link" data-due="esci">${conferma === 'esci' ? 'Tocca ancora per uscire' : 'Esci dalla stanza'}</button></details><p id="err" role="alert"></p>`;
+  const q = document.querySelector('#qr img')?.src && document.getElementById('qr')?.dataset.l;
+  const vecchio = q && document.getElementById('qr');
+  app.innerHTML = h; ora();
+  const nuovo = document.getElementById('qr');
+  if (nuovo) { if (vecchio && q === nuovo.dataset.l) nuovo.replaceWith(vecchio); else if (window.QRCode) new QRCode(nuovo, { text: nuovo.dataset.l, width: 168, height: 168 }); else nuovo.remove(); }
+}
+function ora() {
+  const e = document.getElementById('ora'); if (!e || !S?.fineOra) { if (e) e.textContent = S.cfg.minuti + ':00'; return; }
+  const r = Math.max(0, Math.round((S.fineOra - Date.now() - scarto) / 1000));
+  e.textContent = r ? Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') : 'Tempo!';
+}
+setInterval(() => { if (S?.fase === 'giorno') ora(); }, 500);
+
+/* --- tocchi --- */
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return; const d = b.dataset;
+  if (d.s) { sel = d.s; disegna(); }
+  else if ('ok' in d) { const x = sel; if (x && L.bersagli(S, io).includes(x)) ref('mosse/' + S.k + '/' + io).set(x).catch(errore); }
+  else if ('pronto' in d) ref('pronti/' + io).set(true).catch(errore);
+  else if (d.c) { const k = S.k; cambia(s => { if (s.k !== k) return null; const r = L.comando(s, d.c); if (r && r.fase === 'giorno') r.fineOra = Date.now() + scarto + r.cfg.minuti * 60000; return r; }); }
+  else if (d.p) cambia(s => { if (s.fase !== 'lobby') return null; const x = +d.v; s.cfg[d.p] = d.p === 'guardia' || d.p === 'svela' ? !!x : x; if (d.p === 'lupi') s.cfg.auto = false; return s; });
+  else if ('inizia' in d) cambia(s => { if (s.cfg.auto) s.cfg.lupi = L.consiglio(L.ids(s).length); return L.inizia(s); });
+  else if (d.via) cambia(s => s.fase === 'lobby' ? L.fuori(s, d.via) : null);
+  else if (d.copia) navigator.clipboard.writeText(d.copia).then(() => b.textContent = 'Link copiato').catch(() => b.textContent = d.copia);
+  else if ('host' in d) cambia(s => { if (s.g[s.host]?.on) return null; s.host = io; return s; });
+  else if ('voce' in d) { voce = !voce; mem.set('voce', voce ? '1' : ''); detto = ''; if (voce && window.speechSynthesis) { const x = new SpeechSynthesisUtterance('Voce attivata.'); x.lang = 'it-IT'; speechSynthesis.speak(x); } disegna(); }
+  else if (d.due) {
+    if (conferma !== d.due) { conferma = d.due; disegna(); return; }
+    conferma = ''; const k = S.k;
+    if (d.due === 'esci') { const r = ref('g/' + io), lob = S.fase === 'lobby', altri = L.ids(S).filter(i => i !== io && S.g[i].on);
+      if (conduco() && altri[0]) ref('host').set(altri[0]);
+      esci(); (lob ? r.remove() : r.child('on').set(false)).catch(errore); return; }
+    cambia(s => s.k !== k ? null : d.due === 'forza' || d.due === 'lobby' ? L.comando(s, d.due) : L.fuori(s, d.due)); disegna();
+  }
+});
+const vedi = x => document.body.classList.toggle('mostra', x);
+app.addEventListener('pointerdown', e => { if (e.target.closest('#carta')) vedi(true); });
+['pointerup', 'pointercancel', 'blur'].forEach(x => addEventListener(x, () => vedi(false)));
+app.addEventListener('keydown', e => { if (e.target.id === 'carta' && (e.key === ' ' || e.key === 'Enter')) vedi(true); });
+addEventListener('keyup', () => vedi(false));
+app.addEventListener('contextmenu', e => { if (e.target.closest('#carta')) e.preventDefault(); });
+
+/* --- avvio --- */
+if (!window.firebase) app.innerHTML = '<h1>Lupus in Fabula</h1><p>Non riesco a caricare il gioco. Controlla la connessione e ricarica la pagina.</p>';
+else {
+  firebase.initializeApp({ databaseURL: DATABASE }); db = firebase.database();
+  let prima = true;
+  db.ref('.info/connected').on('value', x => { connesso = !!x.val(); if (connesso) { prima = false; presenza(); } rete.hidden = connesso || prima; });
+  db.ref('.info/serverTimeOffset').on('value', x => { scarto = x.val() || 0; });
+  const h = location.hash.slice(1).toUpperCase(), v = mem.get('stanza');
+  casa();
+  if (v && (!h || h === v)) entra(v);
+}
+}
+</script>
+</body>
+</html>
