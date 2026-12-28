@@ -46,6 +46,15 @@ label{font-weight:700}
 .avviso{background:var(--rosso);color:var(--su);padding:10px 18px;text-align:center;font-weight:700}
 #err{min-height:1.4em;color:var(--ink);font-weight:700}
 dl{margin:14px 0}dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--colle)}dt{font-weight:700;overflow-wrap:anywhere}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+#guida{border:0;padding:0;width:min(600px,100%);max-width:100%;max-height:100dvh;height:100dvh;margin:auto;background:#fffaf0;color:#2a1a22;color-scheme:light;overflow-y:auto;overscroll-behavior:contain}
+#guida::backdrop{background:#0f0b1ce0}
+#guida header{position:sticky;top:0;background:#1b1430;color:#f6ecd8;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px}
+#guida header h2{margin:0;font-size:34px}#guida header button{width:auto;background:#e8452f;color:#fff;flex:none}
+#guida .in{padding:20px 18px calc(40px + env(safe-area-inset-bottom))}
+#guida section{border-top:2px solid #e3d6bf;padding:22px 0 8px}#guida section:first-child{border:0;padding-top:0}
+#guida h3{font:700 34px/1.05 "Grenze Gotisch",serif;margin:0;display:flex;align-items:center;gap:12px}#guida h3 svg{width:42px;height:42px;fill:#c9301c;flex:none}
+#guida .sta{color:#6a5560;margin:4px 0 12px}#guida h4{margin:0 0 2px;font-size:18px;color:#a8240f}#guida li{margin-bottom:6px}#guida ol,#guida ul{padding-left:22px;margin:0 0 14px}
+.fronte ul{text-align:left;margin:10px 0 0;padding-left:20px}.fronte li{margin-bottom:6px}
 details{margin-top:26px;color:var(--soft)}summary{cursor:pointer;min-height:44px;padding:8px 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -59,6 +68,7 @@ details{margin-top:26px;color:var(--soft)}summary{cursor:pointer;min-height:44px
 <path class="sagoma" d="M396 208c4-22 8-34 20-44l-4-22 10 8 8-22 8 18c10 4 22 0 34-10l2 5-14 16c-8 9-14 14-16 24l4 27z"/>
 <path class="terra" d="M0 222Q150 188 300 212T600 206V260H0Z"/>
 </svg>
+<dialog id="guida" aria-labelledby="gt"><header><h2 id="gt">Ruoli e regole</h2><button type="button" id="chiudi">Chiudi</button></header><div class="in" id="guidain"></div></dialog>
 <main id="app" aria-live="polite"><h1>Lupus in Fabula</h1><p>Carico il gioco…</p></main>
 
 <script>
@@ -177,10 +187,14 @@ let db, stanza = '', S = null, sel = '', chiave = '', scarto = 0, timer = 0, con
 let voce = mem.get('voce') === '1';
 
 const RUOLI = {
-  villico: ['Villico', 'Non hai poteri. Ascolta, ragiona e vota per scovare i lupi.', 'M32 6 6 28h7v28h15V40h8v16h15V28h7z'],
-  lupo: ['Lupo mannaro', 'Ogni notte scegli una vittima insieme al branco. Di giorno fingiti innocente.', 'M8 6l14 12h20L56 6l-2 28-12 14-10 10-10-10L10 34zM20 28l8 6 1-5zM44 28l-8 6-1-5z'],
-  guardia: ['Guardia del corpo', 'Ogni notte proteggi una persona dai lupi, anche te. Mai la stessa due notti di fila.', 'M32 4 8 12v20c0 14 10 23 24 28 14-5 24-14 24-28V12z'],
-  massone: ['Massone', 'Sai chi sono gli altri massoni: di loro ti puoi fidare.', 'M32 4 10 58h8l5-13h18l5 13h8zM32 20l6 17H26z']
+  villico: ['Villico', 'Scopri i lupi e falli condannare.', 'M32 6 6 28h7v28h15V40h8v16h15V28h7z',
+    ['Di notte tocca un nome qualsiasi: non ha effetto, serve a non farti riconoscere.', 'Di giorno ascolta, fai domande e vota chi ti sembra un lupo.']],
+  lupo: ['Lupo mannaro', 'Elimina gli altri senza farti scoprire.', 'M8 6l14 12h20L56 6l-2 28-12 14-10 10-10-10L10 34zM20 28l8 6 1-5zM44 28l-8 6-1-5z',
+    ['Di notte scegli chi sbranare. Se siete più lupi, toccate tutti lo stesso nome.', 'Di giorno fingi di essere un villico e fai condannare un innocente.']],
+  guardia: ['Guardia del corpo', 'Proteggi il villaggio e fai condannare i lupi.', 'M32 4 8 12v20c0 14 10 23 24 28 14-5 24-14 24-28V12z',
+    ['Di notte scegli chi proteggere, anche te: se i lupi attaccano quella persona, si salva.', 'Non puoi proteggere la stessa persona due notti di fila.', 'Di giorno non svelare chi sei, o i lupi ti cercheranno.']],
+  massone: ['Massone', 'Scopri i lupi insieme agli altri massoni.', 'M32 4 10 58h8l5-13h18l5 13h8zM32 20l6 17H26z',
+    ['Conosci gli altri massoni: sono innocenti di sicuro.', 'Di notte tocca un nome qualsiasi: non ha effetto.', 'Di giorno difendetevi a vicenda, ma senza farlo capire ai lupi.']]
 };
 const nome = i => esc(S.g?.[i]?.n || '?');
 const conduco = () => S.host === io;
@@ -257,9 +271,9 @@ function parla() {
 /* --- pezzi --- */
 function carta() {
   const r = S.r?.[io]; if (!r) return '';
-  const [t, d, p] = RUOLI[r], soci = L.gioca(S).filter(i => i !== io && S.r[i] === r);
-  const extra = r === 'lupo' || r === 'massone' ? `<p><b>${soci.length ? 'Con te: ' + elenco(soci) : r === 'lupo' ? 'Sei l’unico lupo.' : ''}</b></p>` : '';
-  return `<button class="carta" id="carta" type="button"><span class="retro">Tieni premuto per vedere il tuo ruolo.<br>Copri lo schermo!</span><span class="fronte"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="${p}"/></svg><strong>${t}</strong>${d}${extra}</span></button>`;
+  const [t, d, p, fai] = RUOLI[r], soci = L.gioca(S).filter(i => i !== io && S.r[i] === r);
+  const extra = r === 'lupo' || r === 'massone' ? `<p style="margin:8px 0 0"><b>${soci.length ? 'Con te: ' + elenco(soci) : r === 'lupo' ? 'Sei l’unico lupo.' : ''}</b></p>` : '';
+  return `<button class="carta" id="carta" type="button"><span class="retro">Tieni premuto per vedere il tuo ruolo.<br>Copri lo schermo!</span><span class="fronte"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="${p}"/></svg><strong>${t}</strong>${d}${extra}<ul>${fai.map(x => `<li>${x}</li>`).join('')}</ul></span></button>`;
 }
 const comando = (c, t) => conduco() ? `<button class="vai" data-c="${c}">${t}</button>` : `<p class="soft">Aspettiamo che ${nome(S.host)} vada avanti.</p>`;
 const ruoloDi = i => S.cfg.svela ? ` Era: ${RUOLI[S.r[i]][0].toLowerCase()}.` : '';
@@ -278,6 +292,44 @@ function scelta(titolo, testo) {
     <p class="soft" style="margin-top:12px">Hanno scelto ${fatti} su ${v.length}.</p>`;
 }
 
+/* --- guida: uguale per tutti, così aprirla non svela il proprio ruolo --- */
+const GUIDA = {
+  villico: ['Sta con il villaggio', 'Vince se tutti i lupi vengono eliminati, anche se nel frattempo lui è morto.',
+    'Non ha poteri. Tocca comunque un nome, chi gli sembra un lupo: non succede nulla, ma così chi guarda non capisce chi ha un ruolo speciale.',
+    'È l’unico momento in cui conta davvero. Ascolta, chiede spiegazioni e vota.',
+    ['Guarda chi ha votato chi: dopo ogni condanna l’app lo mostra.', 'Diffida di chi accusa subito e di chi non parla mai.']],
+  lupo: ['Sta con i lupi', 'Vince quando i lupi vivi sono tanti quanti gli altri, o di più.',
+    'Sceglie chi sbranare. Se i lupi sono più di uno si riconoscono, vedono le scelte dei compagni e devono toccare tutti lo stesso nome: finché non sono d’accordo, la notte non finisce.',
+    'Finge di essere innocente. Può accusare, difendere e votare come tutti, anche contro un altro lupo.',
+    ['Non difendere troppo i tuoi compagni: se uno viene scoperto, sospetteranno di te.', 'Se sbrani chi ti ha appena accusato, ti fai notare.']],
+  guardia: ['Sta con il villaggio', 'Vince se tutti i lupi vengono eliminati, anche se nel frattempo lei è morta.',
+    'Sceglie una persona da proteggere, anche sé stessa. Se i lupi attaccano proprio quella, si salva e al mattino l’app dice che la guardia ha salvato la vittima, senza fare nomi. Non può proteggere la stessa persona due notti di fila.',
+    'Discute e vota come un villico.',
+    ['Proteggi chi sta aiutando di più il villaggio: è il bersaglio più probabile.', 'Se dici chi sei, i lupi possono sbranarti nella notte in cui non puoi proteggerti.']],
+  massone: ['Sta con il villaggio', 'Vince se tutti i lupi vengono eliminati, anche se nel frattempo lui è morto.',
+    'Non ha poteri: tocca un nome come il villico, senza effetto.',
+    'Sa per certo che gli altri massoni sono innocenti, perché li vede sulla propria carta. Discute e vota come tutti.',
+    ['Se un massone rischia la condanna, difendilo: tu sai che è innocente.', 'Dichiararvi in due è una prova forte, ma da quel momento i lupi sanno chi colpire.', 'Attento: anche un lupo può fingersi massone.']]
+};
+function guida() {
+  const c = S?.cfg, n = S ? L.ids(S).length : 0, l = c && (S.fase === 'lobby' && c.auto ? L.consiglio(n) : c.lupi);
+  const q = c && { lupo: l, guardia: c.guardia ? 1 : 0, massone: c.massoni, villico: (S.fase === 'lobby' ? n : L.gioca(S).length) - l - c.massoni - (c.guardia ? 1 : 0) };
+  document.getElementById('guidain').innerHTML = `<section><h3>Come funziona</h3><p class="sta">Il villaggio cerca i lupi, i lupi cercano di restare nascosti.</p><ol>
+    <li><b>La carta.</b> Ognuno guarda il proprio ruolo in segreto.</li>
+    <li><b>La notte.</b> Tutti toccano un nome sul telefono, in silenzio.</li>
+    <li><b>L’alba.</b> L’app dice chi è stato sbranato, se è successo.</li>
+    <li><b>La discussione.</b> Si parla a voce finché chi conduce fa partire il voto.</li>
+    <li><b>Il voto.</b> Il più votato è condannato. In caso di parità c’è il ballottaggio; se è di nuovo pari, non muore nessuno.</li></ol>
+    <p>Poi torna la notte, fino alla vittoria di una squadra. Chi muore diventa un fantasma: guarda, non vota e non dà indizi.</p></section>`
+    + ['lupo', 'guardia', 'massone', 'villico'].map(k => { const [sta, vince, notte, giorno, cons] = GUIDA[k], x = q ? Math.max(0, q[k]) : 0;
+      return `<section><h3><svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd" d="${RUOLI[k][2]}"/></svg>${RUOLI[k][0]}</h3><p class="sta">${sta}${q ? (x ? `. In questa partita: ${x}` : '. Non c’è in questa partita') : ''}.</p>
+      <h4>Come vince</h4><p>${vince}</p><h4>Di notte</h4><p>${notte}</p><h4>Di giorno</h4><p>${giorno}</p><h4>Consigli</h4><ul>${cons.map(y => `<li>${y}</li>`).join('')}</ul></section>`; }).join('');
+  const d = document.getElementById('guida'); if (!d.open) d.showModal(); d.scrollTop = 0; document.getElementById('chiudi').blur();
+}
+document.getElementById('chiudi').onclick = () => document.getElementById('guida').close();
+document.addEventListener('click', e => { if (e.target.closest('[data-guida]')) guida(); });
+const APRI = '<button type="button" data-guida style="margin-top:14px">Ruoli e regole</button>';
+
 /* --- schermate --- */
 function casa(msg) {
   document.body.className = ''; chiave = '';
@@ -286,7 +338,7 @@ function casa(msg) {
   <label for="nome">Il tuo nome</label><input id="nome" maxlength="16" autocomplete="off" value="${esc(mem.get('nome'))}">
   <label for="cod">Codice della stanza</label><input id="cod" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 caratteri" value="${esc(c)}">
   <button class="vai" id="unisci">Entra nella stanza</button>
-  <button id="crea" style="margin-top:12px">Crea una stanza nuova</button><p id="err" role="alert" style="margin-top:12px">${esc(msg)}</p>`;
+  <button id="crea" style="margin-top:12px">Crea una stanza nuova</button>${APRI}<p id="err" role="alert" style="margin-top:12px">${esc(msg)}</p>`;
   const err = document.getElementById('err'), leggi = () => { const n = document.getElementById('nome').value.trim(); if (!n) { err.textContent = 'Scrivi prima il tuo nome.'; return ''; } mem.set('nome', n); return n; };
   const prova = async (b, f) => { const n = leggi(); if (!n) return; b.disabled = true; err.textContent = 'Un attimo…'; try { const m = await f(n); if (m) err.textContent = m; } catch (e) { errore(e); } b.disabled = false; };
   document.getElementById('unisci').onclick = e => prova(e.target, n => { const k = document.getElementById('cod').value.trim().toUpperCase(); return /^[A-Z0-9]{5}$/.test(k) ? unisciti(k, n) : 'Il codice ha 5 caratteri.'; });
@@ -328,6 +380,7 @@ function disegna() {
   if (dentro && !['lobby', 'ruoli', 'fine'].includes(f)) h = (morto && !['notte', 'voto'].includes(f) ? '<p class="soft" style="margin:0">Sei un fantasma: niente indizi!</p>' : '') + h + carta();
   if (S.host !== io && !S.g[S.host]?.on) h += `<button data-host style="margin-top:14px">${nome(S.host) === '?' ? 'Il conduttore' : nome(S.host)} non è in linea: conduci tu</button>`;
   const assenti = v.filter(i => i !== io && f !== 'fine');
+  h += APRI;
   h += `<details ${conferma || document.querySelector('details')?.open ? 'open' : ''}><summary>Opzioni</summary>
     <div class="riga"><span>Voce narrante su questo telefono</span><span class="passo"><button data-voce style="width:72px">${voce ? 'Sì' : 'No'}</button></span></div>
     ${conduco() && ['ruoli', 'notte', 'voto'].includes(f) ? `<button data-due="forza">${conferma === 'forza' ? 'Tocca ancora per confermare' : 'Vai avanti senza aspettare tutti'}</button>` : ''}
