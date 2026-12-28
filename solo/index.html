@@ -143,7 +143,16 @@ const caso = a => a[Math.floor(Math.random() * a.length)];
 const mescola = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pesca = (a, peso) => { const p = a.map(peso), t = p.reduce((x, y) => x + y, 0); let r = Math.random() * t; for (let i = 0; i < a.length; i++) if ((r -= p[i]) <= 0) return a[i]; return a.at(-1); };
 
+/* forza dei lupi. fede: quanto si crede a chi si dichiara · contro: ribatte "sono io la veggente" · finta: si finge veggente per primo
+   gaffe: frasi di troppo · caccia: errori nello scegliere la vittima · testa: lucidità degli innocenti · voce: quanto le parole dei lupi trascinano gli altri */
+const FORZA = [
+  { fede: 1.15, contro: .3, finta: 0, gaffe: 1.2, caccia: 2, testa: 1.1, voce: .8 },
+  { fede: .85, contro: .55, finta: .03, gaffe: .9, caccia: 1.4, testa: .9, voce: 1 },
+  { fede: .35, contro: .85, finta: .06, gaffe: .4, caccia: .4, testa: .5, voce: 1.4 }
+];
 const V = {
+  /* liv 0 facile, 1 normale, 2 difficile per chi gioca: se sei un lupo, difficile vuol dire villaggio più sveglio */
+  forza: s => FORZA[s.r.tu === 'lupo' ? 2 - (s.liv ?? 1) : s.liv ?? 1],
   /* ruoli consigliati; almeno due villici, altrimenti nessuno può mentire */
   CONSIGLIO: { 6: { guardia: 0, veggente: 1, medium: 0, massone: 0 }, 8: { guardia: 1, veggente: 1, medium: 1, massone: 0 }, 10: { guardia: 1, veggente: 1, medium: 1, massone: 1 } },
   lupi: (n, c) => n === 6 ? 1 : n === 8 ? 2 : c.veggente || c.medium ? 3 : 2,
@@ -163,10 +172,14 @@ const V = {
   vincitore(s) { const v = V.vivi(s), l = v.filter(i => s.r[i] === 'lupo').length; return !l ? 'villaggio' : l >= v.length - l ? 'lupi' : ''; },
   cerca: (s, t, a, x, g) => s.log.filter(e => e.t === t && (!a || e.a === a) && (!x || e.x === x) && (!g || e.g === g)),
 
+  /* chi si spaccia per il ruolo unico di j e non è ancora stato smentito da j */
+  impostore: (s, j) => s.r[j] === 'villico' || s.r[j] === 'lupo' ? '' : V.vivi(s).find(i => i !== j && s.r[i] !== s.r[j] && V.cerca(s, 'dice', i).at(-1)?.r === s.r[j] && !V.cerca(s, 'nega', j, i).length) || '',
   /* quanto è credibile a quando dice di avere un ruolo unico */
   fede(s, a, ruolo) {
-    const m = s.morti[a]; if (m) return m.come === 'notte' ? 2.4 : .25;
-    return s.ids.some(k => k !== a && s.morti[k]?.come !== 'rogo' && V.cerca(s, 'dice', k).at(-1)?.r === ruolo) ? .15 : .55;
+    const m = s.morti[a]; const k = V.forza(s).fede * (a === 'tu' ? 1.8 : 1); if (m) return m.come === 'notte' ? .6 + 1.5 * k : .25 * k;
+const altri = s.log.filter(e => e.t === 'dice' && e.r === ruolo && s.morti[e.a]?.come !== 'rogo');
+    /* se lo dicono in due, si crede di più a chi l'ha detto per primo */
+    return altri.some(e => e.a !== a) ? (altri[0].a === a ? .4 : .08) * k : .6 * k;
   },
   /* cosa si crede del morto e: q = certezza. I ruoli non vengono svelati: chi muore di notte è innocente,
      sui condannati si può solo credere alla medium. b è chi ragiona (vuoto = ciò che è pubblico) */
@@ -205,7 +218,7 @@ const V = {
     if (new Set(dice.map(d => d.r)).size > 1) add(1.2, 'ha cambiato versione sul suo ruolo', 'cv');
     if (UNICI.includes(ult)) {
       const vera = Object.keys(s.morti).find(e => e !== j && s.morti[e].come === 'notte' && V.cerca(s, 'dice', e).at(-1)?.r === ult), altro = V.vivi(s).find(k => k !== j && V.cerca(s, 'dice', k).at(-1)?.r === ult);
-      if (vera) add(4, `dice di essere ${ERA(ult)}, ma lo diceva anche ${N(vera)}, e i lupi non colpiscono i lupi`, 'fg'); else if (altro) add(.8, `dice di essere ${ERA(ult)}, ma lo dice anche ${N(altro)}`, 'gg'); else add(-.6, `dice di essere ${ERA(ult)} e nessuno lo nega`, 'g');
+      if (vera) add(4, `dice di essere ${ERA(ult)}, ma lo diceva anche ${N(vera)}, e i lupi non colpiscono i lupi`, 'fg'); else if (altro) add(s.log.find(e => e.t === 'dice' && e.r === ult).a === j ? .2 : 1.1, `dice di essere ${ERA(ult)}, ma lo dice anche ${N(altro)}`, 'gg'); else add(-.6, `dice di essere ${ERA(ult)} e nessuno lo nega`, 'g');
     }
     /* visioni dichiarate da j, confrontate con ciò che si sa dei morti */
     V.cerca(s, 'visto', j).forEach(e => { if (!s.morti[e.x]) return; const c = V.credo(s, e.x, b); if (!c.r) return;
@@ -220,6 +233,8 @@ const V = {
 
   /* ciò che b sa per certo su j grazie al proprio potere: 'lupo', 'ok' o '' */
   certo: (s, b, j) => ((s.sa || {})[b] || {})[j] || '',
+  /* la veggente comincia a vedere dalla seconda notte (a livello facile, dalla prima) */
+  puoVedere: s => s.g > 1 || (s.liv ?? 1) === 0,
   /* la veggente guarda j */
   guarda(s, a, j) { ((s.sa = s.sa || {})[a] = s.sa[a] || {})[j] = s.r[j] === 'lupo' ? 'lupo' : 'ok'; return s.sa[a][j]; },
   /* la medium scopre se l'ultimo condannato era un lupo */
@@ -231,7 +246,7 @@ const V = {
     if (d && d !== 'villico' && s.r[b] === d) return 9;
     const k = V.certo(s, b, j); if (k) return k === 'lupo' ? 9 : -6;
     let p = s.rum[b][j] * (1.6 - c.intuito) + s.pers[b][j];
-    V.fatti(s, j, b).forEach(f => p += f.p * (.35 + c.intuito * .8));
+    V.fatti(s, j, b).forEach(f => p += f.p * (.35 + c.intuito * .8) * V.forza(s).testa * (s.r.tu === 'lupo' ? 1.8 : 1));
     return p + V.cerca(s, 'acc', j, b).length * .3 * c.rancore;
   },
   /* sospetto "pubblico": usato dai lupi per scegliere accuse credibili */
@@ -256,7 +271,7 @@ const V = {
     if (m.t === 'acc' || m.t === 'dif') V.bot(s).forEach(b => {
       if (b === m.a || b === m.x) return;
       const c = V.c(b), fid = Math.max(.1, Math.min(1.2, 1 - V.sosp(s, b, m.a) / 4));
-      const forza = (.12 + .22 * c.gregge + (m.f ? Math.abs(m.f.p) * .3 : 0)) * fid * (m.a === 'tu' ? 1.5 : 1);
+      const forza = (.12 + .22 * c.gregge + (m.f ? Math.abs(m.f.p) * .3 : 0)) * fid * (m.a === 'tu' && s.r.tu !== 'lupo' ? 1.5 : s.r[m.a] === 'lupo' ? V.forza(s).voce : 1 / V.forza(s).voce ** .6);
       s.pers[b][m.x] += m.t === 'acc' ? forza : -forza;
     });
     if (m.t === 'scusa') V.bot(s).forEach(b => { if (b !== m.a) s.pers[b][m.a] -= .22 * (m.a === 'tu' ? 1.4 : 1); });
@@ -267,7 +282,7 @@ const V = {
   apri(s) { s.oggi = { n: 0, ultimo: null, aperta: null }; s.ids.forEach(b => s.ids.forEach(j => s.pers[b][j] *= .55)); },
 
   /* ----- PAROLA ----- */
-  gaffe(s, a) { const c = V.c(a), p = s.r[a] === 'lupo' ? .05 + (1 - c.bugia) * .24 : c.nervi * .05; return Math.random() < p ? caso(FRASI.gaffe) : ''; },
+  gaffe(s, a) { const c = V.c(a), p = s.r[a] === 'lupo' ? (.05 + (1 - c.bugia) * .24) * V.forza(s).gaffe : c.nervi * .05; return Math.random() < p ? caso(FRASI.gaffe) : ''; },
   accusa(s, a, x, eco) {
     const pro = V.fatti(s, x).filter(f => f.p >= .3), f = pro.length && Math.random() < .35 + V.c(a).intuito * .6 ? pesca(pro, y => y.p) : null, N = V.nome(s, x);
     const motivo = f ? ('no'.includes(f.k[0]) ? f.x + '.' : `${N} ${f.x}.`) : '';
@@ -284,8 +299,8 @@ const V = {
     return { a, t: 'dice', r: d, umore: 'calmo', testo: caso(FRASI.dice[d]) };
   },
   /* la prossima visione che a può raccontare (vera per la veggente e la medium, inventata per un lupo) */
-  visione(s, a) {
-    const N = i => V.nome(s, i), viv = V.vivi(s), d = V.cerca(s, 'dice', a).at(-1)?.r, primo = d ? '' : caso(FRASI.svela[s.r[a]] || ['']) + ' ';
+  visione(s, a, finge) {
+    const N = i => V.nome(s, i), viv = V.vivi(s), d = V.cerca(s, 'dice', a).at(-1)?.r, primo = d ? '' : caso(FRASI.svela[finge ? 'veggente' : s.r[a]] || ['']) + ' ';
     const msg = (x, r) => ({ a, t: 'visto', x, r, umore: r === 'lupo' ? 'ira' : 'calmo', testo: primo + caso(FRASI.visto[r]).replaceAll('{x}', N(x)) });
     if (s.r[a] === 'veggente') {
       const n = Object.entries((s.sa || {})[a] || {}).filter(([x]) => viv.includes(x) && !V.cerca(s, 'visto', a, x).length), x = n.find(e => e[1] === 'lupo') || n.at(-1);
@@ -295,7 +310,7 @@ const V = {
       const e = Object.entries((s.sa || {})[a] || {}).filter(([x]) => !V.cerca(s, 'spirito', a, x).length).at(-1);
       return e ? { a, t: 'spirito', x: e[0], r: e[1], umore: 'ansia', testo: primo + caso(FRASI.spirito[e[1]]).replaceAll('{x}', N(e[0])) } : null;
     }
-    if (s.r[a] !== 'lupo' || d !== 'veggente') return null;
+    if (s.r[a] !== 'lupo' || (d !== 'veggente' && !finge) || !V.puoVedere(s)) return null;   /* niente visioni impossibili */
     const rivale = viv.find(i => i !== a && s.r[i] !== 'lupo' && V.cerca(s, 'dice', i).at(-1)?.r === 'veggente' && !V.cerca(s, 'visto', a, i).length);
     if (rivale) return msg(rivale, 'lupo');
     const nuovi = viv.filter(i => i !== a && !V.cerca(s, 'visto', a, i).length), socio = nuovi.find(i => s.r[i] === 'lupo'), altri = nuovi.filter(i => s.r[i] !== 'lupo');
@@ -305,7 +320,7 @@ const V = {
   difesa(s, a, da) {
     const c = V.c(a), acc = new Set(V.cerca(s, 'acc', 0, a, s.g).map(e => e.a)).size, N = V.nome(s, da);
     /* un lupo bravo a mentire, smascherato dalla veggente, dice di essere lui la veggente */
-    if (s.r[a] === 'lupo' && V.cerca(s, 'visto', da, a, s.g).length && !V.cerca(s, 'dice', a).length && Math.random() < .4 + V.c(a).bugia * .5) return { a, t: 'dice', r: 'veggente', umore: 'ira', testo: `${N} mente! La veggente sono io.` };
+    if (s.r[a] === 'lupo' && V.cerca(s, 'visto', da, a, s.g).length && !V.cerca(s, 'dice', a).length && Math.random() < V.forza(s).contro * (.6 + V.c(a).bugia * .6)) return { a, t: 'dice', r: 'veggente', umore: 'ira', testo: `${N} mente! La veggente sono io.` };
     const g = V.gaffe(s, a); if (g) return { a, t: 'scusa', gaffe: 1, umore: 'ansia', testo: g };
     if (acc >= Math.ceil(V.vivi(s).length * .4) && !V.cerca(s, 'dice', a).length && Math.random() < .75) return V.dichiara(s, a, true);
     const buono = V.fatti(s, a).find(f => f.p <= -.5 && 'vda'.includes(f.k[0]));
@@ -331,7 +346,13 @@ const V = {
     }
     for (const b of v) {
       const dic = V.cerca(s, 'dice', b).at(-1)?.r, r = s.r[b];
-      if ((!['veggente', 'medium'].includes(r) && dic !== 'veggente') || (o.vis || {})[b]) continue;
+      if ((o.vis || {})[b]) continue;
+      if (r === 'lupo' && !dic) {
+        /* si finge veggente prima di essere scoperto, una sola volta per partita e per branco */
+        if (s.ids.some(i => s.r[i] === 'veggente') && !V.cerca(s, 'dice').some(e => e.r === 'veggente') && Math.random() < V.forza(s).finta * (.4 + V.c(b).bugia)) { const m = V.visione(s, b, true); if (m) { (o.vis = o.vis || {})[b] = 1; return V.agisci(s, m); } }
+        continue;
+      }
+      if (!['veggente', 'medium'].includes(r) && dic !== 'veggente') continue;
       const sicuro = V.vivi(s).some(j => V.certo(s, b, j) === 'lupo');
       if (Math.random() > (dic ? .5 : r === 'veggente' ? (sicuro ? .05 + s.g * .04 : .01) : .1)) continue;
       const m = V.visione(s, b); if (!m) continue;
@@ -376,9 +397,9 @@ const V = {
     if (s.r[b] === 'lupo') {
       const altri = v.filter(j => s.r[j] !== 'lupo'), socio = v.find(j => s.r[j] === 'lupo');
       if (!altri.length || (socio && n(socio) >= V.vivi(s).length * .4 && Math.random() < c.bugia * .7)) return socio || v[0];
-      return altri.map(j => [n(j) * .8 + V.pubblico(s, j) * .5 + (V.cerca(s, 'dice', j).at(-1)?.r === 'veggente' ? 1.5 : 0) + Math.random() * .3, j]).sort((x, y) => y[0] - x[0])[0][1];
+      return altri.map(j => [n(j) * .8 + V.pubblico(s, j) * .5 + (V.cerca(s, 'dice', j).at(-1)?.r === 'veggente' ? .8 : 0) + Math.random() * .3, j]).sort((x, y) => y[0] - x[0])[0][1];
     }
-    return v.map(j => [V.sosp(s, b, j) + n(j) * c.gregge * .3 + Math.random() * .3, j]).sort((x, y) => y[0] - x[0])[0][1];
+    return v.map(j => [V.sosp(s, b, j) + n(j) * c.gregge * .3 * V.forza(s).voce + Math.random() * .3, j]).sort((x, y) => y[0] - x[0])[0][1];
   },
   conta(voti) { const c = {}; Object.values(voti).forEach(x => c[x] = (c[x] || 0) + 1); const m = Math.max(...Object.values(c)); return { c, primi: Object.keys(c).filter(k => c[k] === m) }; },
   segna(s, voti) { Object.entries(voti).forEach(([a, x]) => s.log.push({ g: s.g, t: 'voto', a, x, r: '' })); },
@@ -388,7 +409,7 @@ const V = {
     /* la prima notte chi gioca è al sicuro: morire subito non è divertente */
     return V.vivi(s).filter(i => s.r[i] !== 'lupo' && !(s.g === 1 && i === 'tu')).map(j => {
       const d = V.cerca(s, 'dice', j).at(-1)?.r;
-      return [lupi.reduce((t, l) => t + V.cerca(s, 'acc', j, l).length * .7 + V.cerca(s, 'voto', j, l).length * .7, 0) - V.pubblico(s, j) * .35 + ({ guardia: 1.2, veggente: 3, medium: 1.8, massone: .8 }[d] || 0) + Math.random() * 1.6, j];
+      return [lupi.reduce((t, l) => t + V.cerca(s, 'acc', j, l).length * .7 + V.cerca(s, 'voto', j, l).length * .7, 0) - V.pubblico(s, j) * .35 + ({ guardia: 1.2, veggente: 3, medium: 1.8, massone: .8 }[d] || 0) + Math.random() * V.forza(s).caccia, j];
     }).sort((x, y) => y[0] - x[0])[0][1];
   },
   protegge(s, g) { return V.vivi(s).filter(j => j !== s.prec).map(j => { const d = V.cerca(s, 'dice', j).at(-1)?.r; return [(j === g ? .5 : -V.sosp(s, g, j) * .5) + ({ veggente: 1, medium: .7, massone: .5 }[d] || 0) + V.cerca(s, 'acc', j).length * .15 + Math.random() * 1.2, j]; }).sort((x, y) => y[0] - x[0])[0][1]; },
@@ -396,7 +417,7 @@ const V = {
   notte(s, preda, scudo) {
     const g = V.vivi(s).find(i => s.r[i] === 'guardia');
     V.bot(s).forEach(b => {
-      if (s.r[b] === 'veggente') { const l = V.vivi(s).filter(j => j !== b && !V.certo(s, b, j)); if (l.length) V.guarda(s, b, l.map(j => [V.sosp(s, b, j) + Math.random(), j]).sort((x, y) => y[0] - x[0])[0][1]); }
+      if (s.r[b] === 'veggente' && V.puoVedere(s)) { const l = V.vivi(s).filter(j => j !== b && !V.certo(s, b, j)); if (l.length) V.guarda(s, b, l.map(j => [V.sosp(s, b, j) + Math.random(), j]).sort((x, y) => y[0] - x[0])[0][1]); }
       if (s.r[b] === 'medium') V.evoca(s, b);
     });
     preda = preda || V.preda(s); scudo = g ? scudo || V.protegge(s, g) : '';
@@ -413,7 +434,7 @@ const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('villaggi
 const RUOLO = {
   lupo: ['Lupo', 'Di notte scegli chi sbranare. Di giorno fingi di essere innocente e fai condannare qualcun altro. Vincete quando siete tanti quanti gli altri.'],
   guardia: ['Guardia del corpo', 'Ogni notte proteggi una persona, anche te, ma mai la stessa due notti di fila. Vinci col villaggio.'],
-  veggente: ['Veggente', 'Ogni notte guardi una persona viva e scopri se è un lupo. Di giorno puoi raccontarlo, ma da quel momento i lupi ti cercheranno. Vinci col villaggio.'],
+  veggente: ['Veggente', 'Di notte guardi una persona viva e scopri se è un lupo. A livello normale e difficile cominci dalla seconda notte. Di giorno puoi raccontarlo, ma da quel momento i lupi ti cercheranno. Vinci col villaggio.'],
   medium: ['Medium', 'Ogni notte, dopo una condanna, lo spirito di chi è stato condannato ti dice se era un lupo. Nessun altro può saperlo. Vinci col villaggio.'],
   massone: ['Massone', 'Conosci l’altro massone, quindi sai che è innocente. Se ti dichiari, può confermarlo. Vinci col villaggio.'],
   villico: ['Villico', 'Nessun potere: ascolta, confronta parole e voti, e scopri chi mente. Vinci col villaggio.']
@@ -490,7 +511,9 @@ async function notte() {
     if (socio) await dice({ a: socio, umore: 'calmo', testo: `Io direi ${V.nome(S, idea)}. ${V.cerca(S, 'acc', idea, 0).some(e => S.r[e.x] === 'lupo') ? 'Ci sta addosso.' : 'Ma decidi tu.'}` });
     preda = await chi('Chi sbranate stanotte?', v);
   } else if (vivo() && io() === 'guardia') scudo = await chi(`Chi proteggi stanotte?${S.prec ? ` Non puoi ripetere ${N(S.prec)}.` : ''}`, V.vivi(S).filter(i => i !== S.prec));
-  else if (vivo() && io() === 'veggente') {
+  else if (vivo() && io() === 'veggente' && !V.puoVedere(S)) {
+    fatto('La prima notte la nebbia è troppo fitta: comincerai a vedere dalla prossima.'); await opzioni('', [['ok', 'Vai a dormire', 'vai tutta']]);
+  } else if (vivo() && io() === 'veggente') {
     const l = V.vivi(S).filter(i => i !== 'tu' && !visto(i));
     if (l.length) {
       const x = await chi('Chi vuoi guardare stanotte?', l), e = V.guarda(S, 'tu', x); umori[x] = e === 'lupo' ? 'ira' : 'calmo'; gente(); azioni('');
@@ -533,9 +556,11 @@ async function turno(t) {
   const altri = V.vivi(S).filter(i => i !== 'tu');
   for (;;) {
     const ap = S.oggi.aperta?.x === 'tu' ? S.oggi.aperta.a : '', haVotato = altri.filter(i => V.cerca(S, 'voto', i).length);
-    const k = await opzioni(ap ? `${N(ap)} ti accusa. Cosa rispondi?` : t === 1 ? 'Ultima parola prima del voto.' : `A te la parola: ti restano ${t} interventi.`, [...(ap ? [['scusa', 'Mi difendo'], ['ribatti', `Accuso ${N(ap)}`]] : []), ['acc', 'Accusa'], ['dif', 'Difendi'], ['chiedi', 'Fai una domanda'], ['dice', io() === 'veggente' || io() === 'medium' ? 'Rivela ciò che sai' : 'Dichiara il ruolo'], ['zitto', 'Ascolta'], ['voto', 'Si vota!', 'vai']]);
+    const im = V.impostore(S, 'tu');
+    const k = await opzioni(im ? `${N(im)} dice di essere ${ERA(io())}. Ma quel ruolo è tuo!` : ap ? `${N(ap)} ti accusa. Cosa rispondi?` : t === 1 ? 'Ultima parola prima del voto.' : `A te la parola: ti restano ${t} interventi.`, [...(im ? [['nega', `Smentisci ${N(im)}`, 'vai tutta']] : []), ...(ap ? [['scusa', 'Mi difendo'], ['ribatti', `Accuso ${N(ap)}`]] : []), ['acc', 'Accusa'], ['dif', 'Difendi'], ['chiedi', 'Fai una domanda'], ['dice', io() === 'veggente' || io() === 'medium' ? 'Rivela ciò che sai' : 'Dichiara il ruolo'], ['zitto', 'Ascolta'], ['voto', 'Si vota!', 'vai']]);
     if (k === 'voto') return false;
     if (k === 'zitto') return true;
+    if (k === 'nega') { await dice(V.agisci(S, { a: 'tu', t: 'nega', x: im, ruolo: io(), testo: caso(FRASI.nega[io()]).replaceAll('{x}', V.nome(S, im)) })); return true; }
     if (k === 'scusa') {
       const pro = V.fatti(S, 'tu').find(f => f.p <= -.5 && 'vda'.includes(f.k[0]));
       await dice(V.agisci(S, { a: 'tu', t: 'scusa', testo: pro ? `Guardate i fatti. ${V.io(pro.x)}.` : caso(FRASI.scusa) })); if (pro) V.bot(S).forEach(b => S.pers[b].tu -= .15); return true;
@@ -562,7 +587,7 @@ async function turno(t) {
       const q = await elenco('Puoi dire la verità o mentire. Chi ha davvero quel ruolo, però, può smentirti.', [...['villico', 'guardia', 'veggente', 'medium', 'massone'].filter(c => c === 'villico' || ci(c)).map(c => [c, `Sono ${art[c]}${c === io() ? ' (è vero)' : ''}`]), ['', 'Annulla']]);
       if (!q) continue;
       if (q === 'veggente' || q === 'medium') {
-        const t = q === 'veggente' ? 'visto' : 'spirito', lista = q === 'veggente' ? altri : Object.keys(S.morti).filter(i => S.morti[i].come === 'rogo'), nuovi = lista.filter(i => !V.cerca(S, t, 'tu', i).length);
+        const t = q === 'veggente' ? 'visto' : 'spirito', lista = q === 'veggente' ? (V.puoVedere(S) ? altri : []) : Object.keys(S.morti).filter(i => S.morti[i].come === 'rogo'), nuovi = lista.filter(i => !V.cerca(S, t, 'tu', i).length);
         const veri = io() === q ? nuovi.filter(visto) : [], fr = (i, e) => q === 'veggente' ? `${N(i)} ${e === 'lupo' ? 'è un lupo' : 'è innocente'}` : `${N(i)} ${e === 'lupo' ? 'era un lupo' : 'era innocente'}`;
         const w = await elenco(q === 'veggente' ? 'Cosa racconti di avere visto?' : 'Cosa ti ha detto lo spirito?', [...veri.map(i => [i + ':' + visto(i), fr(i, visto(i)) + ' (è vero)']), ...(nuovi.length ? [['inv', 'Invento qualcosa']] : []), ['solo', 'Niente: dico solo chi sono'], ['', 'Annulla']]);
         if (!w) continue;
@@ -623,7 +648,7 @@ function finale() {
     if (d) rac.push(`Il giorno ${d.g} ${N(l)} ha difeso ${N(d.x)}, altro lupo.`); if (g) rac.push(`Il giorno ${g.g} a ${N(l)} è scappata una frase di troppo.`); if (t) rac.push(`Il giorno ${t.g} ${N(l)} ha votato contro il proprio compagno, per salvarsi.`);
   });
   const ce = V.cerca(S, 'acc', 'tu').find(e => S.r[e.x] === 'lupo'); if (ce && io() !== 'lupo') rac.push(`Tu avevi accusato ${N(ce.x)} già il giorno ${ce.g}.`);
-  app.innerHTML = `<div class="pagina"><h1>${vinto ? 'Hai vinto' : 'Hai perso'}</h1><p>${S.vince === 'lupi' ? 'I lupi si sono presi il villaggio' : 'Il villaggio è salvo'}, al giorno ${S.g}.</p>
+  app.innerHTML = `<div class="pagina"><h1>${vinto ? 'Hai vinto' : 'Hai perso'}</h1><p>${S.vince === 'lupi' ? 'I lupi si sono presi il villaggio' : 'Il villaggio è salvo'}, al giorno ${S.g}. Livello ${['facile', 'normale', 'difficile'][S.liv ?? 1]}.</p>
   <div class="gente" style="--col:${S.n === 6 ? 3 : S.n === 8 ? 4 : 5};margin:16px 0">${S.ids.map(i => `<div class="p ${S.morti[i] ? 'morto' : ''}">${volto(i, S.r[i] === 'lupo' ? 'ira' : 'calmo')}<span>${N(i)}</span><em>${NOMERUOLO[S.r[i]]}</em></div>`).join('')}</div>
   ${rac.length ? `<h3>Cosa ti era sfuggito</h3><ul>${rac.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<p class="soft">Finora: ${st.v} ${st.v === 1 ? 'vinta' : 'vinte'}, ${st.p} ${st.p === 1 ? 'persa' : 'perse'}.</p>
   <button class="vai" data-nuova>Gioca ancora</button><button data-casa style="margin-top:10px">Torna all’inizio</button></div>`;
@@ -634,7 +659,7 @@ async function gioca() {
   try { while (!S.vince) { await notte(); if (S.vince) break; await giorno(); } if (g === giro) finale(); }
   catch (e) { if (e !== STOP) { console.error(e); if (g === giro) casa('Qualcosa si è inceppato. Puoi riprendere dall’ultima notte.'); } }
 }
-function via(n) { const nome = mem.get('nome', '') || 'Forestiero'; S = V.nuova(nome, n, ruoli(n)); gioca(); }
+function via(n) { const nome = mem.get('nome', '') || 'Forestiero'; S = V.nuova(nome, n, ruoli(n)); S.liv = mem.get('liv', 1); gioca(); }
 function ferma() { giro++; salta?.(); uscita?.(); scelta = null; parlante = ''; S = null; }
 
 /* --- inizio --- */
@@ -643,7 +668,7 @@ function casa(msg) {
   document.body.className = ''; const p = mem.get('partita', null), n = mem.get('n', 8), st = mem.get('conti', { v: 0, p: 0 });
   app.innerHTML = `<div class="pagina"><h1>Il villaggio di Lupus</h1><p>Lupus in Fabula da giocare da soli. Ogni abitante ha il suo carattere, ricorda quello che dite e, se serve, mente.</p>
   ${msg ? `<p role="alert"><b>${msg}</b></p>` : ''}${p?.v === 1 ? `<button class="vai" data-riprendi style="margin-bottom:16px">Riprendi dal giorno ${p.g}</button>` : ''}
-  <label for="nome"><b>Il tuo nome</b></label><input id="nome" maxlength="14" autocomplete="off" value="${esc(mem.get('nome', ''))}"><b>In quanti si gioca</b><div class="tre">${[6, 8, 10].map(k => `<button data-n="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div><b>Ruoli speciali</b><div class="due">${['veggente', 'medium', 'guardia', 'massone'].map(k => { const c = ruoli(n), ok = c[k] || V.villici(n, { ...c, [k]: 1 }) >= 2; return `<button data-ruolo="${k}" aria-pressed="${!!c[k]}" ${ok ? '' : 'disabled'}>${{ veggente: 'Veggente', medium: 'Medium', guardia: 'Guardia', massone: 'Due massoni' }[k]}</button>`; }).join('')}</div><p class="soft">Con questi ruoli: ${V.lupi(n, ruoli(n))} ${V.lupi(n, ruoli(n)) > 1 ? 'lupi' : 'lupo'} e ${V.villici(n, ruoli(n))} villici.</p>
+  <label for="nome"><b>Il tuo nome</b></label><input id="nome" maxlength="14" autocomplete="off" value="${esc(mem.get('nome', ''))}"><b>In quanti si gioca</b><div class="tre">${[6, 8, 10].map(k => `<button data-n="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div><b>Difficoltà</b><div class="tre">${['Facile', 'Normale', 'Difficile'].map((t, k) => `<button data-liv="${k}" aria-pressed="${k === mem.get('liv', 1)}">${t}</button>`).join('')}</div><b>Ruoli speciali</b><div class="due">${['veggente', 'medium', 'guardia', 'massone'].map(k => { const c = ruoli(n), ok = c[k] || V.villici(n, { ...c, [k]: 1 }) >= 2; return `<button data-ruolo="${k}" aria-pressed="${!!c[k]}" ${ok ? '' : 'disabled'}>${{ veggente: 'Veggente', medium: 'Medium', guardia: 'Guardia', massone: 'Due massoni' }[k]}</button>`; }).join('')}</div><p class="soft">Con questi ruoli: ${V.lupi(n, ruoli(n))} ${V.lupi(n, ruoli(n)) > 1 ? 'lupi' : 'lupo'} e ${V.villici(n, ruoli(n))} villici.</p>
   <button class="${p?.v === 1 ? '' : 'vai'}" data-nuova>Nuova partita</button><button data-foglio="regole" style="margin-top:10px">Come si gioca</button>${st.v + st.p ? `<p class="soft" style="margin-top:14px">Finora: ${st.v} ${st.v === 1 ? 'vinta' : 'vinte'}, ${st.p} ${st.p === 1 ? 'persa' : 'perse'}.</p>` : ''}
   <h2 style="margin-top:28px">Gli abitanti</h2><div class="cast">${Object.entries(GENTE).map(([i, c]) => `<div>${volto(i, 'calmo')}<p><b>${c.n}</b>, ${c.m}<br><span class="soft">${c.d}</span></p></div>`).join('')}</div></div>`;
 }
@@ -651,7 +676,7 @@ function casa(msg) {
 /* --- fogli --- */
 function apriFoglio(k) {
   const t = document.getElementById('ft'), c = document.getElementById('fin');
-  if (k === 'regole') { t.textContent = 'Come si gioca'; c.innerHTML = `<p>Tra gli abitanti si nascondono i lupi: uno se siete in 6, due in 8, due o tre in 10. Ogni notte sbranano qualcuno, ogni giorno il villaggio discute e condanna una persona. <b>Il ruolo di chi muore resta segreto</b> fino alla fine.</p><h3>Come ragionare</h3><ul><li>Chi viene <b>sbranato di notte</b> è sempre innocente: i lupi non si mangiano tra loro.</li><li>Sui <b>condannati</b> può dire la verità solo la medium. Sempre che sia davvero lei.</li><li>Un lupo può <b>fingersi veggente</b>: se lo dicono in due, uno mente.</li><li>Se la vittima della notte <b>accusava qualcuno</b>, chiediti perché.</li><li>Chi <b>accusa uno e vota un altro</b> si contraddice.</li><li>Una <b>frase strana</b> può essere nervosismo, o un lupo che si tradisce.</li></ul><h3>Il tuo turno</h3><p>Ogni giorno hai tre interventi. Le accuse con una prova convincono molto di più di una sensazione. Il taccuino raccoglie le prove da solo.</p>${Object.values(RUOLO).map(([a, b]) => `<div class="scheda"><h3>${a}</h3><p style="margin:4px 0 0">${b}</p></div>`).join('')}`; }
+  if (k === 'regole') { t.textContent = 'Come si gioca'; c.innerHTML = `<p>Tra gli abitanti si nascondono i lupi: uno se siete in 6, due in 8, due o tre in 10. Ogni notte sbranano qualcuno, ogni giorno il villaggio discute e condanna una persona. <b>Il ruolo di chi muore resta segreto</b> fino alla fine.</p><h3>Come ragionare</h3><ul><li>Chi viene <b>sbranato di notte</b> è sempre innocente: i lupi non si mangiano tra loro.</li><li>Sui <b>condannati</b> può dire la verità solo la medium. Sempre che sia davvero lei.</li><li>Un lupo può <b>fingersi veggente</b>: se lo dicono in due, uno mente. Se un altro si prende il tuo ruolo, puoi smentirlo.</li><li>Se la vittima della notte <b>accusava qualcuno</b>, chiediti perché.</li><li>Chi <b>accusa uno e vota un altro</b> si contraddice.</li><li>Una <b>frase strana</b> può essere nervosismo, o un lupo che si tradisce.</li></ul><h3>Difficoltà</h3><p>Più sale, meglio mentono i lupi: si tradiscono poco, si fingono veggenti e scelgono bene chi colpire. Se il lupo sei tu, è il villaggio a farsi più sveglio. A livello normale e difficile la veggente vede solo <b>dalla seconda notte</b>.</p><h3>Il tuo turno</h3><p>Ogni giorno hai tre interventi. Le accuse con una prova convincono molto di più di una sensazione. Il taccuino raccoglie le prove da solo.</p>${Object.values(RUOLO).map(([a, b]) => `<div class="scheda"><h3>${a}</h3><p style="margin:4px 0 0">${b}</p></div>`).join('')}`; }
   if (k === 'ruolo') { const so = V.soci(S, 'tu'); t.textContent = 'Il tuo ruolo'; c.innerHTML = `<h3>${RUOLO[io()][0]}</h3><p>${RUOLO[io()][1]}</p>${so.length ? `<p><b>Con te: ${so.map(N).join(', ')}.</b></p>` : ''}`; }
   if (k === 'menu') { t.textContent = 'Menu'; c.innerHTML = `<button data-foglio="regole">Come si gioca</button><button data-casa style="margin-top:10px">Esci dalla partita</button><p class="soft" style="margin-top:10px">Se esci, potrai riprendere dall’ultima notte.</p>`; }
   if (k === 'taccuino') {
@@ -674,6 +699,7 @@ document.addEventListener('click', e => {
   if (d.foglio) apriFoglio(d.foglio);
   else if (d.segno) { const [i, k] = d.segno.split(':'), y = foglio.scrollTop; S.note[i] = S.note[i] === k ? '' : k; apriFoglio('taccuino'); foglio.scrollTop = y; gente(); }
   else if ('casa' in d) { foglio.close(); ferma(); casa(); }
+  else if (d.liv) { mem.set('nome', document.getElementById('nome').value.trim()); mem.set('liv', +d.liv); const y = scrollY; casa(); scrollTo(0, y); }
   else if (d.ruolo) { const n = mem.get('n', 8), c = ruoli(n); mem.set('nome', document.getElementById('nome').value.trim()); mem.set('ruoli' + n, { ...c, [d.ruolo]: c[d.ruolo] ? 0 : 1 }); const y = scrollY; casa(); scrollTo(0, y); }
   else if (d.n) { mem.set('nome', document.getElementById('nome').value.trim()); mem.set('n', +d.n); casa(); }
   else if ('nuova' in d) { const c = document.getElementById('nome'); if (c) mem.set('nome', c.value.trim()); ferma(); via(mem.get('n', 8)); }
