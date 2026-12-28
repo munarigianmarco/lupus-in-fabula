@@ -65,6 +65,17 @@ dialog .in{padding:16px 16px 40px}
 .scheda ul{margin:8px 0;padding-left:20px}.scheda li{margin-bottom:4px}.contro{color:#a8240f}.pro{color:#2c6b34}
 .segni{margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.segni button{min-height:44px;font-size:15px}.segni [aria-pressed=true]{background:#2a1a22;color:#fffaf0}
 @media(max-height:640px){.p svg{max-width:46px}.barra h2{font-size:25px}}
+/* schermo largo: villaggio e comandi a sinistra, discussione a tutta altezza a destra */
+@media(min-width:620px){
+#gioco{display:grid;grid-template:auto minmax(0,1fr)/minmax(290px,5fr) minmax(0,7fr);max-width:none}
+.barra{gap:5px}.barra h2{font-size:23px;white-space:nowrap}.barra button{padding:6px 9px;font-size:14px}
+#gioco header{grid-area:1/1;border-radius:0 0 18px 0}#azioni{grid-area:2/1;align-content:start;overflow-y:auto;border-top:0;padding-top:16px}
+#chat{grid-area:1/2/3/3;border-left:2px solid var(--riga);padding:18px 20px;font-size:18px;gap:12px}
+#azioni .lista{max-height:none}.p svg{max-width:58px}}
+@media(min-width:960px){.barra{gap:8px}.barra h2{font-size:32px}.barra button{padding:6px 12px;font-size:15px}#gioco header{padding:12px 18px 14px}#chat{padding:22px 30px;font-size:19px}.m svg{width:46px;height:46px}.p svg{max-width:74px}.p{font-size:15px}}
+/* telefono: volti e comandi più compatti, il resto è chat */
+@media(max-width:619px){.p{line-height:1.05;font-size:13px;padding:1px}.p svg{max-width:44px;margin-bottom:0}.p em{min-height:0;font-size:12px}.gente{gap:3px}.barra{margin-bottom:4px}.barra h2{font-size:26px}#gioco header{padding-bottom:6px}
+#azioni{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding-top:8px}#azioni>button{grid-column:span 2;padding:4px;font-size:15px;min-height:44px}#azioni>button.meta{grid-column:span 3}#azioni>button.tutta{grid-column:1/-1;font-size:17px;min-height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -101,6 +112,7 @@ const FRASI = {
     medium: ['{x} non sente nessuno spirito: la medium sono io.'],
     guardia: ['Bugia! La guardia sono io, non {x}.', '{x} mente. Sono io che proteggo questo villaggio.']
   },
+  interpella: ['Un momento, prima di votare. {x}, oggi non hai detto una parola: ti ascoltiamo.', 'Fermi tutti. {x}, perché così tanta fretta di votare senza parlare?', '{x}, qui abbiamo parlato tutti tranne te. Cosa ci nascondi?', 'Non si vota finché {x} non dice la sua.'],
   silenzio: ['{x}, oggi non dici niente. Tu chi sospetti?', 'E {x}? Troppo silenzio da quella parte.', '{x}, mi piacerebbe sentire la tua.'],
   perche: {
     detto: ['Te l’ho detto quel giorno: {x} non mi convinceva.', 'Avevo accusato {x}, e ho votato di conseguenza.', 'Lo sospettavo da prima. Coerenza, si chiama.'],
@@ -214,6 +226,8 @@ const altri = s.log.filter(e => e.t === 'dice' && e.r === ruolo && s.morti[e.a]?
       const a = V.cerca(s, 'acc', j, 0, g).at(-1), v = V.cerca(s, 'voto', j, 0, g)[0];
       if (a && v && a.x !== v.x) add(.4, `il giorno ${g} ha accusato ${N(a.x)} ma poi ha votato ${N(v.x)}`, 'c' + g);
     }
+    V.cerca(s, 'muto', j).forEach(e => add(.35, `il giorno ${e.g} non ha voluto rispondere al villaggio`, 'z' + e.g));
+    V.cerca(s, 'chiamato', j).forEach(e => { if (!V.cerca(s, 'muto', j, 0, e.g).length) add(.12, `il giorno ${e.g} ha parlato solo quando glielo hanno chiesto`, 'z' + e.g); });
     const dice = V.cerca(s, 'dice', j), ult = dice.at(-1)?.r;
     if (new Set(dice.map(d => d.r)).size > 1) add(1.2, 'ha cambiato versione sul suo ruolo', 'cv');
     if (UNICI.includes(ult)) {
@@ -274,7 +288,8 @@ const altri = s.log.filter(e => e.t === 'dice' && e.r === ruolo && s.morti[e.a]?
       const forza = (.12 + .22 * c.gregge + (m.f ? Math.abs(m.f.p) * .3 : 0)) * fid * (m.a === 'tu' && s.r.tu !== 'lupo' ? 1.5 : s.r[m.a] === 'lupo' ? V.forza(s).voce : 1 / V.forza(s).voce ** .6);
       s.pers[b][m.x] += m.t === 'acc' ? forza : -forza;
     });
-    if (m.t === 'scusa') V.bot(s).forEach(b => { if (b !== m.a) s.pers[b][m.a] -= .22 * (m.a === 'tu' ? 1.4 : 1); });
+    /* difendersi serve solo se qualcuno, oggi, ha accusato */
+    if (m.t === 'scusa' && V.cerca(s, 'acc', 0, m.a, s.g).length) V.bot(s).forEach(b => { if (b !== m.a) s.pers[b][m.a] -= .22 * (m.a === 'tu' ? 1.4 : 1); });
     s.oggi.n++; s.oggi.ultimo = { t: m.t, a: m.a, x: m.x || '' };
     if (m.t === 'acc' || (m.t === 'visto' && m.r === 'lupo')) s.oggi.aperta = { a: m.a, x: m.x }; else if (s.oggi.aperta?.x === m.a) s.oggi.aperta = null;
     return m;
@@ -330,6 +345,15 @@ const altri = s.log.filter(e => e.t === 'dice' && e.r === ruolo && s.morti[e.a]?
   },
   /* "ha votato..." -> "Ho votato..." */
   io: x => x.replace(/^aveva /, 'Avevo ').replace(/^ha /, 'Ho '),
+  /* chi gioca oggi non ha aperto bocca: il più sospettoso glielo fa notare prima del voto */
+  zitto: s => !s.morti.tu && !V.cerca(s, 'parla', 'tu', 0, s.g).length,
+  interpella(s) {
+    const a = V.bot(s).filter(i => !V.soci(s, 'tu').includes(i)).map(i => [V.sosp(s, i, 'tu') + Math.random(), i]).sort((x, y) => y[0] - x[0])[0]?.[1];
+    if (a) s.log.push({ g: s.g, t: 'chiamato', a: 'tu', x: a, r: '' });
+    return a ? V.agisci(s, { a, t: 'parla', x: 'tu', chiama: 1, umore: 'ira', testo: caso(FRASI.interpella).replaceAll('{x}', s.nome) }) : null;
+  },
+  /* ha rifiutato di rispondere: resta agli atti e chi ha chiesto trae le sue conclusioni */
+  muto(s, a) { s.log.push({ g: s.g, t: 'muto', a: 'tu', x: a, r: '' }); return V.agisci(s, V.accusa(s, a, 'tu')); },
   /* il prossimo intervento spontaneo di un bot */
   parla(s) {
     const v = V.bot(s), o = s.oggi, u = o.ultimo;
@@ -549,15 +573,21 @@ async function giorno() {
     azioni('<p class="soft">Il villaggio parla…</p>');
     for (let i = 0; i < 2; i++) await dice(V.parla(S));
   }
+  if (V.zitto(S)) {
+    const m = V.interpella(S); azioni(''); await dice(m);
+    if (await turno(1, m.a) === 'muto') { fatto('Resti in silenzio. Tutti ti guardano.'); azioni(''); await dice(V.muto(S, m.a)); }
+    azioni(''); for (let i = 0; i < 2; i++) await dice(V.parla(S));
+  }
   await voto();
 }
 /* il giocatore prende la parola; false = si vota subito */
-async function turno(t) {
+async function turno(t, chiama) {
   const altri = V.vivi(S).filter(i => i !== 'tu');
   for (;;) {
     const ap = S.oggi.aperta?.x === 'tu' ? S.oggi.aperta.a : '', haVotato = altri.filter(i => V.cerca(S, 'voto', i).length);
     const im = V.impostore(S, 'tu');
-    const k = await opzioni(im ? `${N(im)} dice di essere ${ERA(io())}. Ma quel ruolo è tuo!` : ap ? `${N(ap)} ti accusa. Cosa rispondi?` : t === 1 ? 'Ultima parola prima del voto.' : `A te la parola: ti restano ${t} interventi.`, [...(im ? [['nega', `Smentisci ${N(im)}`, 'vai tutta']] : []), ...(ap ? [['scusa', 'Mi difendo'], ['ribatti', `Accuso ${N(ap)}`]] : []), ['acc', 'Accusa'], ['dif', 'Difendi'], ['chiedi', 'Fai una domanda'], ['dice', io() === 'veggente' || io() === 'medium' ? 'Rivela ciò che sai' : 'Dichiara il ruolo'], ['zitto', 'Ascolta'], ['voto', 'Si vota!', 'vai']]);
+    const k = await opzioni(im ? `${N(im)} dice di essere ${ERA(io())}. Ma quel ruolo è tuo!` : chiama ? `${N(chiama)} aspetta una risposta. Cosa dici?` : ap ? `${N(ap)} ti accusa. Cosa rispondi?` : t === 1 ? 'Ultima parola prima del voto.' : `A te la parola: ti restano ${t} interventi.`, [...(im ? [['nega', `Smentisci ${N(im)}`, 'vai tutta']] : []), ...(ap ? [['scusa', 'Mi difendo', 'meta'], ['ribatti', `Accuso ${N(ap)}`, 'meta']] : []), ['acc', 'Accusa'], ['dif', 'Difendi'], ['chiedi', 'Domanda'], ['dice', io() === 'veggente' || io() === 'medium' ? 'Rivela' : 'Dichiara'], ...(chiama ? [['muto', 'Non rispondo', 'tutta']] : [['zitto', 'Ascolta'], ['voto', 'Si vota!', 'vai']])]);
+    if (k === 'muto') return 'muto';
     if (k === 'voto') return false;
     if (k === 'zitto') return true;
     if (k === 'nega') { await dice(V.agisci(S, { a: 'tu', t: 'nega', x: im, ruolo: io(), testo: caso(FRASI.nega[io()]).replaceAll('{x}', V.nome(S, im)) })); return true; }
@@ -676,7 +706,7 @@ function casa(msg) {
 /* --- fogli --- */
 function apriFoglio(k) {
   const t = document.getElementById('ft'), c = document.getElementById('fin');
-  if (k === 'regole') { t.textContent = 'Come si gioca'; c.innerHTML = `<p>Tra gli abitanti si nascondono i lupi: uno se siete in 6, due in 8, due o tre in 10. Ogni notte sbranano qualcuno, ogni giorno il villaggio discute e condanna una persona. <b>Il ruolo di chi muore resta segreto</b> fino alla fine.</p><h3>Come ragionare</h3><ul><li>Chi viene <b>sbranato di notte</b> è sempre innocente: i lupi non si mangiano tra loro.</li><li>Sui <b>condannati</b> può dire la verità solo la medium. Sempre che sia davvero lei.</li><li>Un lupo può <b>fingersi veggente</b>: se lo dicono in due, uno mente. Se un altro si prende il tuo ruolo, puoi smentirlo.</li><li>Se la vittima della notte <b>accusava qualcuno</b>, chiediti perché.</li><li>Chi <b>accusa uno e vota un altro</b> si contraddice.</li><li>Una <b>frase strana</b> può essere nervosismo, o un lupo che si tradisce.</li></ul><h3>Difficoltà</h3><p>Più sale, meglio mentono i lupi: si tradiscono poco, si fingono veggenti e scelgono bene chi colpire. Se il lupo sei tu, è il villaggio a farsi più sveglio. A livello normale e difficile la veggente vede solo <b>dalla seconda notte</b>.</p><h3>Il tuo turno</h3><p>Ogni giorno hai tre interventi. Le accuse con una prova convincono molto di più di una sensazione. Il taccuino raccoglie le prove da solo.</p>${Object.values(RUOLO).map(([a, b]) => `<div class="scheda"><h3>${a}</h3><p style="margin:4px 0 0">${b}</p></div>`).join('')}`; }
+  if (k === 'regole') { t.textContent = 'Come si gioca'; c.innerHTML = `<p>Tra gli abitanti si nascondono i lupi: uno se siete in 6, due in 8, due o tre in 10. Ogni notte sbranano qualcuno, ogni giorno il villaggio discute e condanna una persona. <b>Il ruolo di chi muore resta segreto</b> fino alla fine.</p><h3>Come ragionare</h3><ul><li>Chi viene <b>sbranato di notte</b> è sempre innocente: i lupi non si mangiano tra loro.</li><li>Sui <b>condannati</b> può dire la verità solo la medium. Sempre che sia davvero lei.</li><li>Un lupo può <b>fingersi veggente</b>: se lo dicono in due, uno mente. Se un altro si prende il tuo ruolo, puoi smentirlo.</li><li>Se la vittima della notte <b>accusava qualcuno</b>, chiediti perché.</li><li>Chi <b>accusa uno e vota un altro</b> si contraddice.</li><li>Una <b>frase strana</b> può essere nervosismo, o un lupo che si tradisce.</li></ul><h3>Difficoltà</h3><p>Più sale, meglio mentono i lupi: si tradiscono poco, si fingono veggenti e scelgono bene chi colpire. Se il lupo sei tu, è il villaggio a farsi più sveglio. A livello normale e difficile la veggente vede solo <b>dalla seconda notte</b>.</p><h3>Il tuo turno</h3><p>Ogni giorno hai tre interventi. Se non parli mai, prima del voto qualcuno ti chiederà conto del silenzio. Le accuse con una prova convincono molto di più di una sensazione. Il taccuino raccoglie le prove da solo.</p>${Object.values(RUOLO).map(([a, b]) => `<div class="scheda"><h3>${a}</h3><p style="margin:4px 0 0">${b}</p></div>`).join('')}`; }
   if (k === 'ruolo') { const so = V.soci(S, 'tu'); t.textContent = 'Il tuo ruolo'; c.innerHTML = `<h3>${RUOLO[io()][0]}</h3><p>${RUOLO[io()][1]}</p>${so.length ? `<p><b>Con te: ${so.map(N).join(', ')}.</b></p>` : ''}`; }
   if (k === 'menu') { t.textContent = 'Menu'; c.innerHTML = `<button data-foglio="regole">Come si gioca</button><button data-casa style="margin-top:10px">Esci dalla partita</button><p class="soft" style="margin-top:10px">Se esci, potrai riprendere dall’ultima notte.</p>`; }
   if (k === 'taccuino') {
